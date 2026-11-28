@@ -1,81 +1,247 @@
 
 package randevumonline_api.config;
 
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import randevumonline_api.customer.CustomerRememberFilter;
+import randevumonline_api.service.BusinessAdminService;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 
+import static org.springframework.http.HttpMethod.DELETE;
+import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.OPTIONS;
+import static org.springframework.http.HttpMethod.PATCH;
+import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
+
+// Bütün yetki kuralları burada, tek yerde.
+//
+// Varsayılan: REDDET. Bir adres aşağıda açıkça izin verilmediyse
+// girişsiz istekte 401, giriş yapılmışsa 403 döner. Yeni bir endpoint
+// eklendiğinde buraya kural yazılmadıkça kimse kullanamaz.
+//
+// Kimlik SessionAuthenticationFilter tarafından oturumdan okunur.
+// İşletmeye bağlı kurallarda rol YETMEZ: adresteki {businessId} ile
+// oturumdaki işletme kimliği de eşleşmelidir (adminOf / customerOf).
+// Controller'lardaki kontroller ikinci savunma katmanı olarak kalır.
 @Configuration
 public class SecurityConfig {
 
+    // Müşteri ve yönetici uçlarının ortak başlangıcı
+    private static final String B = "/api/businesses/{businessId}";
+
+    // Güvenlik katmanının hata mesajları (controller mesajlarından ayrı)
+    public static final String MSG_UNAUTHORIZED = "Bu işlem için giriş yapmalısın.";
+    public static final String MSG_FORBIDDEN = "Bu işlem için yetkin yok.";
+
+    public static final String CODE_UNAUTHENTICATED = "UNAUTHENTICATED";
+    public static final String CODE_FORBIDDEN = "FORBIDDEN";
+
     // Siteye izin verilen adresler (virgülle ayrılır).
     // Canlıda: APP_CORS_ORIGINS=https://randevumtakip.com
-    @org.springframework.beans.factory.annotation.Value(
-            "${app.cors.allowed-origins:http://localhost:5173,http://localhost:5174}")
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:5174}")
     private String allowedOrigins;
 
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            AdminSessionFilter adminSessionFilter)
+            BusinessAdminService businessAdminService,
+            CustomerRememberFilter customerRememberFilter)
             throws Exception {
 
-        CookieCsrfTokenRepository csrfRepository =
-                CookieCsrfTokenRepository.withHttpOnlyFalse();
+        SessionAuthenticationFilter sessionAuthenticationFilter =
+                new SessionAuthenticationFilter(businessAdminService);
 
         http
-            .cors(cors ->
-                cors.configurationSource(corsConfigurationSource())
-            )
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf
-                .csrfTokenRepository(csrfRepository)
-                .csrfTokenRequestHandler(
-                    new CsrfTokenRequestAttributeHandler()
-                )
-                // Randevu oluşturma artık müşteri oturumuyla yapıldığı için
-                // CSRF koruması tüm POST/PUT/PATCH/DELETE isteklerinde geçerli.
+                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
             )
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
             )
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/admin/csrf").permitAll()
-.requestMatchers("/api/admin/login").permitAll()
-.requestMatchers("/api/platform-admin/login").permitAll()
-.requestMatchers("/api/platform-admin/logout").permitAll()
-.anyRequest().permitAll()
+            // Spring'in kendi giriş ekranları kullanılmıyor
+            .httpBasic(basic -> basic.disable())
+            .formLogin(form -> form.disable())
+            .logout(logout -> logout.disable())
+            .requestCache(cache -> cache.disable())
+
+            // 1) "Beni hatırla" çerezi varsa müşteri oturumunu geri yükle,
+            // 2) sonra oturumu Spring Security kimliğine çevir.
+            // İkisi de yetki kontrolünden ÖNCE çalışmalı.
+            .addFilterBefore(customerRememberFilter, AnonymousAuthenticationFilter.class)
+            .addFilterAfter(sessionAuthenticationFilter, CustomerRememberFilter.class)
+
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint((request, response, exception) ->
+                    writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
+                            CODE_UNAUTHENTICATED, MSG_UNAUTHORIZED))
+                .accessDeniedHandler((request, response, exception) ->
+                    writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                            CODE_FORBIDDEN, MSG_FORBIDDEN))
             )
-            .addFilterBefore(
-                adminSessionFilter,
-                AuthorizationFilter.class
+
+            .authorizeHttpRequests(auth -> auth
+
+                // --- Altyapı ---
+                .requestMatchers(OPTIONS, "/**").permitAll()
+                .requestMatchers("/error").permitAll()
+                .requestMatchers(GET, "/api/health").permitAll()
+
+                // --- Giriş / çıkış (herkese açık) ---
+                .requestMatchers(GET, "/api/admin/csrf").permitAll()
+                .requestMatchers(POST, "/api/admin/login", "/api/admin/logout").permitAll()
+                .requestMatchers(POST,
+                        "/api/platform-admin/login",
+                        "/api/platform-admin/logout").permitAll()
+
+                // --- Tanıtım sitesi ve PWA (herkese açık) ---
+                .requestMatchers(POST, "/api/applications").permitAll()
+                .requestMatchers(GET, "/api/public/app/**").permitAll()
+
+                // --- Müşteri sayfası (herkese açık, müşteri bilgisi içermez) ---
+                .requestMatchers(GET, "/api/businesses/slug/{slug}").permitAll()
+                .requestMatchers(GET,
+                        B + "/profile",
+                        B + "/services/active",
+                        B + "/staff-options",
+                        B + "/appointments/available-slots",
+                        B + "/appointments/day-schedule",
+                        B + "/customer-push/public-key").permitAll()
+
+                // --- Müşteri girişi (herkese açık) ---
+                // TODO.md: request-code için istek sınırı (rate limit)
+                .requestMatchers(GET,
+                        B + "/customer-auth/csrf",
+                        // Girişsizken controller kendi 401'ini döner
+                        B + "/customer-auth/me").permitAll()
+                .requestMatchers(POST,
+                        B + "/customer-auth/request-code",
+                        B + "/customer-auth/verify-code",
+                        B + "/customer-auth/firebase-login",
+                        B + "/customer-auth/logout").permitAll()
+
+                // --- O işletmenin müşterisi ---
+                .requestMatchers(POST, B + "/appointments").access(customerOf())
+                .requestMatchers(PUT, B + "/customer-auth/me").access(customerOf())
+                .requestMatchers(GET, B + "/my-appointments").access(customerOf())
+                .requestMatchers(PATCH, B + "/my-appointments/{appointmentId}/cancel")
+                        .access(customerOf())
+                .requestMatchers(POST,
+                        B + "/customer-push/subscribe",
+                        B + "/customer-push/unsubscribe").access(customerOf())
+
+                // --- Platform yöneticisi ---
+                .requestMatchers("/api/platform-admin/**").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
+                .requestMatchers(GET, "/api/database-check").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
+                .requestMatchers(GET, "/api/businesses").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
+                .requestMatchers(POST, "/api/businesses").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
+                .requestMatchers(PUT, "/api/businesses/{id}").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
+                .requestMatchers(PATCH, "/api/businesses/{id}/status").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
+
+                // --- İşletme yöneticisinin kendi hesabı ---
+                .requestMatchers(GET, "/api/admin/me").hasRole(SessionPrincipal.ROLE_BUSINESS_ADMIN)
+                .requestMatchers(POST, "/api/admin/change-password").hasRole(SessionPrincipal.ROLE_BUSINESS_ADMIN)
+
+                // --- O işletmenin yöneticisi: işletme altındaki diğer her şey ---
+                // randevular, hizmetler, çalışma saatleri, kapalı zamanlar,
+                // personel, müşteriler, ayarlar, bildirimler, push
+                .requestMatchers(GET, B + "/**").access(adminOf())
+                .requestMatchers(POST, B + "/**").access(adminOf())
+                .requestMatchers(PUT, B + "/**").access(adminOf())
+                .requestMatchers(PATCH, B + "/**").access(adminOf())
+                .requestMatchers(DELETE, B + "/**").access(adminOf())
+
+                // --- Listede olmayan her şey ---
+                .anyRequest().denyAll()
             );
 
         return http.build();
     }
 
+    // Rol + adresteki {businessId} oturumdaki yöneticinin işletmesi mi?
+    static AuthorizationManager<RequestAuthorizationContext> adminOf() {
+        return businessMatch(SessionPrincipal::isAdminOf);
+    }
+
+    // Rol + adresteki {businessId} müşterinin giriş yaptığı işletme mi?
+    static AuthorizationManager<RequestAuthorizationContext> customerOf() {
+        return businessMatch(SessionPrincipal::isCustomerOf);
+    }
+
+    private static AuthorizationManager<RequestAuthorizationContext> businessMatch(
+            BiPredicate<SessionPrincipal, UUID> rule) {
+
+        return (Supplier<? extends Authentication> authentication,
+                RequestAuthorizationContext context) -> {
+
+            Authentication current = authentication.get();
+
+            if (current == null
+                    || !(current.getPrincipal() instanceof SessionPrincipal principal)) {
+                return new AuthorizationDecision(false);
+            }
+
+            UUID businessId;
+
+            try {
+                businessId = UUID.fromString(context.getVariables().get("businessId"));
+            } catch (RuntimeException invalidOrMissing) {
+                return new AuthorizationDecision(false);
+            }
+
+            return new AuthorizationDecision(rule.test(principal, businessId));
+        };
+    }
+
+    private static void writeError(
+            HttpServletResponse response,
+            int status,
+            String code,
+            String message) throws IOException {
+
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        // Frontend bazı yerlerde "error", bazı yerlerde "message" okuyor.
+        // "code" makine içindir: isteği güvenlik katmanının reddettiğini gösterir.
+        response.getWriter().write(
+                "{\"code\":\"" + code + "\",\"error\":\"" + message
+                        + "\",\"message\":\"" + message + "\"}");
+    }
+
+    // CustomerRememberFilter yalnızca güvenlik zincirinin içinde çalışsın;
+    // Spring Boot onu ayrıca (zincirden sonra) bir kez daha eklemesin.
     @Bean
-    public FilterRegistrationBean<AdminSessionFilter>
-            disableAutomaticAdminFilterRegistration(
-                    AdminSessionFilter adminSessionFilter) {
+    public FilterRegistrationBean<CustomerRememberFilter>
+            disableAutomaticRememberFilterRegistration(
+                    CustomerRememberFilter customerRememberFilter) {
 
-        FilterRegistrationBean<AdminSessionFilter> registration =
-                new FilterRegistrationBean<>();
+        FilterRegistrationBean<CustomerRememberFilter> registration =
+                new FilterRegistrationBean<>(customerRememberFilter);
 
-        registration.setFilter(adminSessionFilter);
         registration.setEnabled(false);
 
         return registration;
@@ -112,10 +278,8 @@ public class SecurityConfig {
         return source;
     }
 
-    
     @Bean
     public org.springframework.security.crypto.password.PasswordEncoder passwordEncoder() {
         return new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
     }
-
 }
