@@ -1,23 +1,31 @@
 
 package randevumonline_api;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import randevumonline_api.entity.BusinessWorkingHours;
+import randevumonline_api.service.AdminAccessService;
 import randevumonline_api.service.BusinessWorkingHoursService;
 
 import java.time.LocalTime;
-import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+// İşletme paneli: çalışma saatleri (yalnızca o işletmenin yöneticisi).
+// Yetki burada da kontrol edilir; yalnızca adres filtresine güvenilmez.
 @RestController
 @RequestMapping("/api/businesses/{businessId}/working-hours")
 public class BusinessWorkingHoursController {
 
     private final BusinessWorkingHoursService workingHoursService;
+    private final AdminAccessService adminAccess;
 
     public BusinessWorkingHoursController(
-            BusinessWorkingHoursService workingHoursService) {
+            BusinessWorkingHoursService workingHoursService,
+            AdminAccessService adminAccess) {
         this.workingHoursService = workingHoursService;
+        this.adminAccess = adminAccess;
     }
 
     public record WorkingHoursRequest(
@@ -35,20 +43,36 @@ public class BusinessWorkingHoursController {
     ) {}
 
     @GetMapping
-    public List<WorkingHoursResponse> getWorkingHours(
-            @PathVariable UUID businessId) {
+    public ResponseEntity<?> getWorkingHours(
+            @PathVariable UUID businessId,
+            HttpServletRequest httpRequest) {
 
-        return workingHoursService.getWorkingHours(businessId)
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
+
+        return ResponseEntity.ok(workingHoursService.getWorkingHours(businessId)
                 .stream()
                 .map(this::toResponse)
-                .toList();
+                .toList());
     }
 
     @PutMapping("/{dayOfWeek}")
-    public WorkingHoursResponse saveWorkingHours(
+    public ResponseEntity<?> saveWorkingHours(
             @PathVariable UUID businessId,
             @PathVariable Integer dayOfWeek,
-            @RequestBody WorkingHoursRequest request) {
+            @RequestBody WorkingHoursRequest request,
+            HttpServletRequest httpRequest) {
+
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
 
         BusinessWorkingHours hours =
                 workingHoursService.saveWorkingHours(
@@ -59,7 +83,7 @@ public class BusinessWorkingHoursController {
                         request.closed()
                 );
 
-        return toResponse(hours);
+        return ResponseEntity.ok(toResponse(hours));
     }
 
     private WorkingHoursResponse toResponse(

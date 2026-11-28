@@ -1,25 +1,33 @@
 
 package randevumonline_api;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import randevumonline_api.entity.BusinessTimeOff;
+import randevumonline_api.service.AdminAccessService;
 import randevumonline_api.service.BusinessTimeOffService;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+// İşletme paneli: kapalı zamanlar (yalnızca o işletmenin yöneticisi).
+// Yetki burada da kontrol edilir; yalnızca adres filtresine güvenilmez.
 @RestController
 @RequestMapping("/api/businesses/{businessId}/time-offs")
 public class BusinessTimeOffController {
 
     private final BusinessTimeOffService timeOffService;
+    private final AdminAccessService adminAccess;
 
     public BusinessTimeOffController(
-            BusinessTimeOffService timeOffService) {
+            BusinessTimeOffService timeOffService,
+            AdminAccessService adminAccess) {
         this.timeOffService = timeOffService;
+        this.adminAccess = adminAccess;
     }
 
     public record TimeOffRequest(
@@ -41,20 +49,36 @@ public class BusinessTimeOffController {
 
     // KAPALI ZAMANLARI LİSTELE
     @GetMapping
-    public List<TimeOffResponse> getTimeOffs(
-            @PathVariable UUID businessId) {
+    public ResponseEntity<?> getTimeOffs(
+            @PathVariable UUID businessId,
+            HttpServletRequest httpRequest) {
 
-        return timeOffService.getTimeOffs(businessId)
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
+
+        return ResponseEntity.ok(timeOffService.getTimeOffs(businessId)
                 .stream()
                 .map(this::toResponse)
-                .toList();
+                .toList());
     }
 
     // KAPALI ZAMAN EKLE
     @PostMapping
-    public TimeOffResponse createTimeOff(
+    public ResponseEntity<?> createTimeOff(
             @PathVariable UUID businessId,
-            @RequestBody TimeOffRequest request) {
+            @RequestBody TimeOffRequest request,
+            HttpServletRequest httpRequest) {
+
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
 
         BusinessTimeOff timeOff =
                 timeOffService.createTimeOff(
@@ -66,16 +90,26 @@ public class BusinessTimeOffController {
                         request.reason()
                 );
 
-        return toResponse(timeOff);
+        return ResponseEntity.ok(toResponse(timeOff));
     }
 
     // KAPALI ZAMAN SİL
     @DeleteMapping("/{timeOffId}")
-    public void deleteTimeOff(
+    public ResponseEntity<?> deleteTimeOff(
             @PathVariable UUID businessId,
-            @PathVariable UUID timeOffId) {
+            @PathVariable UUID timeOffId,
+            HttpServletRequest httpRequest) {
+
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
 
         timeOffService.deleteTimeOff(businessId, timeOffId);
+
+        return ResponseEntity.ok().build();
     }
 
     private TimeOffResponse toResponse(

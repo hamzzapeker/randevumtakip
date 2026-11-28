@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.context.ApplicationEventPublisher;
 import randevumonline_api.entity.Appointment;
 import randevumonline_api.notification.AppointmentEvent;
+import randevumonline_api.service.AdminAccessService;
 import randevumonline_api.service.AppointmentService;
 import org.springframework.web.bind.annotation.CrossOrigin;
 
@@ -25,12 +26,15 @@ public class AppointmentController {
 
     private final AppointmentService appointmentService;
     private final ApplicationEventPublisher events;
+    private final AdminAccessService adminAccess;
 
     public AppointmentController(
             AppointmentService appointmentService,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            AdminAccessService adminAccess) {
         this.appointmentService = appointmentService;
         this.events = events;
+        this.adminAccess = adminAccess;
     }
 
     // RANDEVU OLUŞTURMA
@@ -72,11 +76,19 @@ public class AppointmentController {
                 .body(toResponse(appointment));
     }
 
-    // TÜM RANDEVULARI VEYA DURUMA GÖRE RANDEVULARI LİSTELEME
+    // TÜM RANDEVULARI VEYA DURUMA GÖRE RANDEVULARI LİSTELEME (yalnızca yönetici)
     @GetMapping
-    public List<AppointmentResponse> getAppointments(
+    public ResponseEntity<?> getAppointments(
             @PathVariable UUID businessId,
-            @RequestParam(required = false) String status) {
+            @RequestParam(required = false) String status,
+            HttpServletRequest httpRequest) {
+
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
 
         List<Appointment> appointments;
 
@@ -89,9 +101,9 @@ public class AppointmentController {
                             businessId, status);
         }
 
-        return appointments.stream()
+        return ResponseEntity.ok(appointments.stream()
                 .map(AppointmentController::toResponse)
-                .toList();
+                .toList());
     }
 
 
@@ -131,27 +143,43 @@ public class AppointmentController {
     }
 
 
-    // BELİRLİ BİR TARİHTEKİ RANDEVULARI LİSTELEME
+    // BELİRLİ BİR TARİHTEKİ RANDEVULARI LİSTELEME (yalnızca yönetici)
     @GetMapping("/by-date")
-    public List<AppointmentResponse> getAppointmentsByDate(
+    public ResponseEntity<?> getAppointmentsByDate(
             @PathVariable UUID businessId,
             @RequestParam
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate date) {
+            LocalDate date,
+            HttpServletRequest httpRequest) {
 
-        return appointmentService
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
+
+        return ResponseEntity.ok(appointmentService
                 .getAppointmentsByDate(businessId, date)
                 .stream()
                 .map(AppointmentController::toResponse)
-                .toList();
+                .toList());
     }
 
-    // RANDEVU TARİHİNİ VE SAATİNİ DEĞİŞTİRME
+    // RANDEVU TARİHİNİ VE SAATİNİ DEĞİŞTİRME (yalnızca yönetici)
     @PatchMapping("/{appointmentId}/reschedule")
-    public AppointmentResponse rescheduleAppointment(
+    public ResponseEntity<?> rescheduleAppointment(
             @PathVariable UUID businessId,
             @PathVariable UUID appointmentId,
-            @RequestBody RescheduleAppointmentRequest request) {
+            @RequestBody RescheduleAppointmentRequest request,
+            HttpServletRequest httpRequest) {
+
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
 
         Appointment appointment =
                 appointmentService.rescheduleAppointment(
@@ -160,20 +188,28 @@ public class AppointmentController {
                         request.newStartTime()
                 );
 
-        return toResponse(appointment);
+        return ResponseEntity.ok(toResponse(appointment));
     }
 
-    // RANDEVU İPTAL ETME
+    // RANDEVU İPTAL ETME (yalnızca yönetici)
     @PatchMapping("/{appointmentId}/cancel")
-    public AppointmentResponse cancelAppointment(
+    public ResponseEntity<?> cancelAppointment(
             @PathVariable UUID businessId,
-            @PathVariable UUID appointmentId) {
+            @PathVariable UUID appointmentId,
+            HttpServletRequest httpRequest) {
+
+        ResponseEntity<Map<String, String>> denied =
+                adminAccess.check(httpRequest, businessId);
+
+        if (denied != null) {
+            return denied;
+        }
 
         Appointment appointment =
                 appointmentService.cancelAppointment(
                         businessId, appointmentId);
 
-        return toResponse(appointment);
+        return ResponseEntity.ok(toResponse(appointment));
     }
 
     // APPOINTMENT NESNESİNİ API CEVABINA DÖNÜŞTÜRME
