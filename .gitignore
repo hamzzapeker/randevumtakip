@@ -1,0 +1,28 @@
+# Veritabanı yedekleri (müşteri verisi içerir, asla git'e girmez)
+*.backup
+*.dump
+*.sql.gz
+
+# Ortam değişkenleri / gizli bilgiler
+.env
+.env.local
+.env.*.local
+*.local
+
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+target/
+dist/
+dist-ssr/
+build/
+
+# Loglar
+*.log
+logs/
+
+# IDE / işletim sistemi
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
