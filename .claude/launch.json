@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "C:\\dev\\randevumonline\\backend\\mvnw.cmd",
+      "runtimeArgs": ["-f", "C:\\dev\\randevumonline\\backend\\pom.xml", "spring-boot:run"],
+      "port": 8080
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "C:\\dev\\randevumonline\\frontend", "run", "dev"],
+      "port": 5173
+    }
+  ]
+}
