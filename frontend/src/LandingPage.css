@@ -2,26 +2,49 @@
 
 /* Tanıtım sitesi — lp- önekli sınıflar */
 
+/*
+ * Renkler (açık tema). Karanlık tema aynı değişkenleri dosyanın sonunda
+ * .lp[data-theme='dark'] içinde değiştirir.
+ *  --lp-page      sayfa zemini          --lp-surface   kart, form, düğme zemini
+ *  --lp-white     renkli zemin üstündeki yazı (her iki temada beyaz)
+ *  --lp-green     yeşil ZEMİN           --lp-green-fg  yeşil YAZI / ikon / kenar
+ *  --lp-green-deep koyu yeşil ZEMİN     --lp-green-deep-fg koyu yeşil YAZI
+ */
 .lp {
   --lp-ink: #152420;
   --lp-paper: #f4f7f5;
+  --lp-page: #ffffff;
+  --lp-surface: #ffffff;
   --lp-white: #ffffff;
   --lp-green: #0e7c66;
+  --lp-green-fg: #0e7c66;
   --lp-green-deep: #0a5b4b;
+  --lp-green-deep-fg: #0a5b4b;
   --lp-green-soft: #e2f3ed;
   --lp-sun: #f4b740;
   --lp-sun-soft: #fdf1d6;
+  --lp-sun-fg: #a86b00;
   --lp-line: #dfe7e3;
   --lp-muted: #55655f;
   --lp-danger: #b42318;
+  --lp-danger-soft: #fdeceb;
   --lp-shadow: 0 24px 48px -28px rgba(21, 36, 32, 0.35);
+  --lp-header-bg: rgba(255, 255, 255, 0.86);
+  --lp-contrast-bg: #152420;
+  --lp-contrast-bg-hover: #000000;
+  --lp-contrast-fg: #ffffff;
+  --lp-frame: #152420;
+  --lp-phone-screen: linear-gradient(180deg, #eef8f4 0%, #ffffff 40%);
+  --lp-busy-bg: #f1f3f2;
+  --lp-busy-fg: #a3aea9;
+  --lp-cal-line: #eef2f0;
 
   --lp-display: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
   --lp-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --lp-hand: 'Caveat', 'Segoe Print', 'Comic Sans MS', cursive;
 
   min-height: 100vh;
-  background: var(--lp-white);
+  background: var(--lp-page);
   color: var(--lp-ink);
   font-family: var(--lp-body);
   font-size: 17px;
@@ -92,17 +115,17 @@
 }
 
 .lp-btn--dark {
-  background: var(--lp-ink);
-  color: var(--lp-white);
+  background: var(--lp-contrast-bg);
+  color: var(--lp-contrast-fg);
 }
 
 .lp-btn--dark:hover {
-  background: #000;
+  background: var(--lp-contrast-bg-hover);
 }
 
 .lp-btn--ghost {
   border-color: var(--lp-line);
-  background: var(--lp-white);
+  background: var(--lp-surface);
   color: var(--lp-ink);
 }
 
@@ -133,7 +156,7 @@
   top: 0;
   z-index: 20;
   border-bottom: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--lp-header-bg);
   backdrop-filter: blur(10px);
 }
 
@@ -190,7 +213,7 @@
 }
 
 .lp-nav__link:hover {
-  background: var(--lp-white);
+  background: var(--lp-surface);
 }
 
 .lp-header__actions {
@@ -206,7 +229,7 @@
   height: 42px;
   border: 1.5px solid var(--lp-line);
   border-radius: 12px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   color: var(--lp-ink);
   cursor: pointer;
 }
@@ -215,7 +238,7 @@
   display: grid;
   padding: 8px 16px 16px;
   border-top: 1px solid var(--lp-line);
-  background: var(--lp-white);
+  background: var(--lp-surface);
 }
 
 .lp-mobile-nav a {
@@ -256,8 +279,8 @@
   padding: 6px 14px;
   border: 1px solid var(--lp-line);
   border-radius: 999px;
-  background: var(--lp-white);
-  color: var(--lp-green-deep);
+  background: var(--lp-surface);
+  color: var(--lp-green-deep-fg);
   font-size: 14px;
   font-weight: 600;
 }
@@ -306,7 +329,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--lp-green-soft);
-  color: var(--lp-green);
+  color: var(--lp-green-fg);
 }
 
 .lp-checks--sm {
@@ -341,7 +364,7 @@
   max-width: 100%;
   padding: 12px;
   border-radius: 44px;
-  background: var(--lp-ink);
+  background: var(--lp-frame);
   box-shadow: 0 40px 80px -36px rgba(21, 36, 32, 0.6);
 }
 
@@ -352,7 +375,7 @@
   width: 84px;
   height: 22px;
   border-radius: 999px;
-  background: var(--lp-ink);
+  background: var(--lp-frame);
   transform: translateX(-50%);
   z-index: 1;
 }
@@ -363,7 +386,7 @@
   min-height: 540px;
   padding: 48px 16px 18px;
   border-radius: 34px;
-  background: linear-gradient(180deg, #eef8f4 0%, #ffffff 40%);
+  background: var(--lp-phone-screen);
 }
 
 .lp-phone__biz {
@@ -414,7 +437,7 @@
   padding: 7px 11px;
   border: 1.5px solid var(--lp-line);
   border-radius: 10px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   color: var(--lp-ink);
   font: inherit;
   font-size: 13px;
@@ -423,9 +446,9 @@
 }
 
 .lp-chip.is-on {
-  border-color: var(--lp-green);
+  border-color: var(--lp-green-fg);
   background: var(--lp-green-soft);
-  color: var(--lp-green-deep);
+  color: var(--lp-green-deep-fg);
 }
 
 .lp-phone__days {
@@ -441,7 +464,7 @@
   padding: 7px 0;
   border: 1.5px solid var(--lp-line);
   border-radius: 10px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   color: var(--lp-ink);
   font: inherit;
   cursor: pointer;
@@ -457,7 +480,7 @@
 }
 
 .lp-day.is-on {
-  border-color: var(--lp-green);
+  border-color: var(--lp-green-fg);
   background: var(--lp-green);
   color: var(--lp-white);
 }
@@ -479,7 +502,7 @@
   padding: 9px 0;
   border: 1.5px solid var(--lp-line);
   border-radius: 10px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   color: var(--lp-ink);
   font: inherit;
   font-size: 14px;
@@ -489,16 +512,16 @@
 }
 
 .lp-time.is-busy {
-  background: #f1f3f2;
-  color: #a3aea9;
+  background: var(--lp-busy-bg);
+  color: var(--lp-busy-fg);
   text-decoration: line-through;
   cursor: not-allowed;
 }
 
 .lp-time.is-on {
-  border-color: var(--lp-green);
+  border-color: var(--lp-green-fg);
   background: var(--lp-green-soft);
-  color: var(--lp-green-deep);
+  color: var(--lp-green-deep-fg);
 }
 
 .lp-phone__hint {
@@ -560,7 +583,7 @@
   padding: 8px 14px;
   border: 1.5px solid var(--lp-line);
   border-radius: 10px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -589,7 +612,7 @@
   padding: 12px 14px;
   border: 1px solid var(--lp-line);
   border-radius: 16px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   box-shadow: var(--lp-shadow);
 }
 
@@ -628,12 +651,12 @@
   height: 38px;
   border-radius: 12px;
   background: var(--lp-green-soft);
-  color: var(--lp-green);
+  color: var(--lp-green-fg);
 }
 
 .lp-float__icon--sun {
   background: var(--lp-sun-soft);
-  color: #a86b00;
+  color: var(--lp-sun-fg);
 }
 
 /* ---------- Sektör bandı ---------- */
@@ -676,7 +699,7 @@
   padding: 9px 16px;
   border: 1px solid var(--lp-line);
   border-radius: 999px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
@@ -711,7 +734,7 @@
 }
 
 .lp-band__facts svg {
-  color: var(--lp-green);
+  color: var(--lp-green-fg);
 }
 
 /* ---------- Bölümler ---------- */
@@ -764,7 +787,7 @@
   padding: 22px;
   border: 1px solid var(--lp-line);
   border-radius: 20px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
 }
 
 .lp-pain__icon {
@@ -774,7 +797,7 @@
   height: 40px;
   border-radius: 12px;
   background: var(--lp-green-soft);
-  color: var(--lp-green);
+  color: var(--lp-green-fg);
 }
 
 .lp-pain__problem {
@@ -841,7 +864,7 @@
   padding: 16px;
   border: 1px solid var(--lp-line);
   border-radius: 18px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   box-shadow: var(--lp-shadow);
 }
 
@@ -852,7 +875,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--lp-green-soft);
-  color: var(--lp-green-deep);
+  color: var(--lp-green-deep-fg);
   font-size: 13px;
   font-weight: 700;
 }
@@ -894,12 +917,12 @@
   overflow: hidden;
   border: 1px solid var(--lp-line);
   border-radius: 28px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
 }
 
 .lp-show__for {
   margin: 0 0 6px;
-  color: var(--lp-green);
+  color: var(--lp-green-fg);
   font-size: 14px;
   font-weight: 700;
 }
@@ -943,7 +966,7 @@
   border: 10px solid var(--lp-ink);
   border-bottom: 0;
   border-radius: 36px 36px 0 0;
-  background: var(--lp-white);
+  background: var(--lp-surface);
 }
 
 .lp-mini__biz {
@@ -988,7 +1011,7 @@
   border: 1px solid var(--lp-line);
   border-bottom: 0;
   border-radius: 16px 16px 0 0;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   font-size: 14px;
 }
 
@@ -997,7 +1020,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1px solid var(--lp-line);
   border-radius: 0 0 16px 16px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   overflow: hidden;
 }
 
@@ -1025,11 +1048,11 @@
 }
 
 .lp-cal__name--green {
-  color: var(--lp-green);
+  color: var(--lp-green-fg);
 }
 
 .lp-cal__name--sun {
-  color: #a86b00;
+  color: var(--lp-sun-fg);
 }
 
 .lp-cal__name--ink {
@@ -1039,7 +1062,7 @@
 .lp-cal__lane {
   position: relative;
   height: 196px;
-  background: repeating-linear-gradient(180deg, transparent 0, transparent 27px, #eef2f0 27px, #eef2f0 28px);
+  background: repeating-linear-gradient(180deg, transparent 0, transparent 27px, var(--lp-cal-line) 27px, var(--lp-cal-line) 28px);
 }
 
 .lp-cal__block {
@@ -1058,9 +1081,9 @@
 }
 
 .lp-cal__block--green {
-  border-color: var(--lp-green);
+  border-color: var(--lp-green-fg);
   background: var(--lp-green-soft);
-  color: var(--lp-green-deep);
+  color: var(--lp-green-deep-fg);
 }
 
 .lp-cal__block--sun {
@@ -1086,7 +1109,7 @@
   padding: 12px 14px;
   border: 1px solid var(--lp-line);
   border-radius: 14px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   box-shadow: var(--lp-shadow);
 }
 
@@ -1125,7 +1148,7 @@
   padding: 12px 16px;
   border: 1.5px solid var(--lp-line);
   border-radius: 14px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   color: var(--lp-ink);
   font: inherit;
   font-size: 16px;
@@ -1139,7 +1162,7 @@
 }
 
 .lp-ftab.is-on {
-  border-color: var(--lp-green);
+  border-color: var(--lp-green-fg);
   background: var(--lp-green);
   color: var(--lp-white);
 }
@@ -1169,7 +1192,7 @@
   padding: 22px;
   border: 1px solid var(--lp-line);
   border-radius: 20px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
 }
 
 .lp-fcard__icon {
@@ -1180,7 +1203,7 @@
   margin-bottom: 16px;
   border-radius: 12px;
   background: var(--lp-green-soft);
-  color: var(--lp-green);
+  color: var(--lp-green-fg);
 }
 
 .lp-fcard h3 {
@@ -1288,7 +1311,7 @@
 .lp-qa {
   border: 1px solid var(--lp-line);
   border-radius: 16px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
 }
 
 .lp-qa summary {
@@ -1346,7 +1369,7 @@
 .lp-form {
   padding: 28px;
   border-radius: 20px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   color: var(--lp-ink);
 }
 
@@ -1377,7 +1400,7 @@
   padding: 10px 12px;
   border: 1.5px solid var(--lp-line);
   border-radius: 10px;
-  background: var(--lp-white);
+  background: var(--lp-surface);
   color: var(--lp-ink);
   font: inherit;
   font-size: 16px;
@@ -1391,7 +1414,7 @@
 .lp-field input:focus,
 .lp-field select:focus,
 .lp-field textarea:focus {
-  border-color: var(--lp-green);
+  border-color: var(--lp-green-fg);
   outline: none;
 }
 
@@ -1419,14 +1442,14 @@
   width: 18px;
   height: 18px;
   margin: 2px 0 0;
-  accent-color: var(--lp-green);
+  accent-color: var(--lp-green-fg);
 }
 
 .lp-form__error {
   margin: 0 0 14px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fdeceb;
+  background: var(--lp-danger-soft);
   color: var(--lp-danger);
   font-size: 14px;
   font-weight: 600;
@@ -1488,7 +1511,7 @@
 }
 
 .lp-footer a:hover {
-  color: var(--lp-green);
+  color: var(--lp-green-fg);
 }
 
 .lp-footer__sectors ul {
@@ -1738,5 +1761,190 @@
 
   .lp-qa summary svg {
     transition: none;
+  }
+}
+
+/* ---------- Dil seçici ve tema düğmesi ---------- */
+
+.lp-prefs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lp-lang {
+  display: inline-flex;
+  padding: 3px;
+  border: 1.5px solid var(--lp-line);
+  border-radius: 999px;
+  background: var(--lp-paper);
+}
+
+.lp-lang__btn {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lp-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.lp-lang__btn:hover {
+  color: var(--lp-ink);
+}
+
+.lp-lang__btn.is-on {
+  background: var(--lp-surface);
+  color: var(--lp-ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.lp-theme {
+  display: inline-grid;
+  grid-auto-flow: column;
+  place-items: center;
+  gap: 8px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1.5px solid var(--lp-line);
+  border-radius: 12px;
+  background: var(--lp-surface);
+  color: var(--lp-ink);
+  cursor: pointer;
+}
+
+.lp-theme:hover {
+  border-color: var(--lp-ink);
+}
+
+.lp-theme--labelled {
+  padding: 0 14px;
+  font-weight: 600;
+}
+
+/* Telefonda menünün en üstündeki dil / tema satırı */
+.lp-mobile-nav__prefs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px 12px;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+/* "Panele gir" düğmesi orta genişlikte menüye taşınır (yer açmak için) */
+@media (max-width: 760px) {
+  .lp-hide-md {
+    display: none;
+  }
+}
+
+/* ---------- Karanlık tema ---------- */
+
+.lp[data-theme='dark'] {
+  --lp-ink: #e6efeb;
+  --lp-paper: #111a17;
+  --lp-page: #0b1210;
+  --lp-surface: #17211e;
+  --lp-green: #0e7c66;
+  --lp-green-fg: #4fc7a6;
+  --lp-green-deep: #0a5b4b;
+  --lp-green-deep-fg: #7fdcc2;
+  --lp-green-soft: #143a31;
+  --lp-sun-soft: #3a2f15;
+  --lp-sun-fg: #f4c565;
+  --lp-line: #2a3934;
+  --lp-muted: #a5b5af;
+  --lp-danger: #ff9b91;
+  --lp-danger-soft: #3d1d1a;
+  --lp-shadow: 0 24px 48px -28px rgba(0, 0, 0, 0.75);
+  --lp-header-bg: rgba(11, 18, 16, 0.86);
+  --lp-contrast-bg: #e6efeb;
+  --lp-contrast-bg-hover: #ffffff;
+  --lp-contrast-fg: #0b1210;
+  --lp-frame: #030605;
+  --lp-phone-screen: linear-gradient(180deg, #143a31 0%, #17211e 40%);
+  --lp-busy-bg: #1f2b27;
+  --lp-busy-fg: #63756e;
+  --lp-cal-line: #22302b;
+}
+
+/* Telefon çerçevesi koyu zeminde kaybolmasın */
+.lp[data-theme='dark'] .lp-phone {
+  box-shadow:
+    0 0 0 1px #2a3934,
+    0 40px 80px -36px rgba(0, 0, 0, 0.9);
+}
+
+/* Arka plandaki renkli ışıltılar karanlıkta biraz daha belirgin */
+.lp[data-theme='dark'] .lp-hero::before {
+  opacity: 0.8;
+}
+
+/* Takvim görselindeki sabit renkli bloklar */
+.lp[data-theme='dark'] .lp-cal__block--sun {
+  color: #f4d58a;
+}
+
+.lp[data-theme='dark'] .lp-cal__block--ink {
+  background: #26332f;
+}
+
+/* Kağıt defter bir kağıt çizimidir; karanlıkta da kağıt gibi kalır,
+   yalnızca kenarına hafif bir çerçeve eklenir */
+.lp[data-theme='dark'] .lp-notebook__page {
+  box-shadow: 0 0 0 1px #2a3934, 0 24px 48px -28px rgba(0, 0, 0, 0.75);
+}
+
+/* Form alanlarının yer tutucu yazısı */
+.lp[data-theme='dark'] .lp-field input::placeholder,
+.lp[data-theme='dark'] .lp-field textarea::placeholder {
+  color: #6f817a;
+}
+
+/* Seçim kutusundaki seçenekler (bazı tarayıcılar kendi rengini kullanır) */
+.lp[data-theme='dark'] .lp-field select option {
+  background: #17211e;
+  color: #e6efeb;
+}
+
+/* Dil ve tema başlıkta görünüyorsa menüde tekrar gösterme */
+@media (min-width: 601px) {
+  .lp-mobile-nav__prefs {
+    display: none;
+  }
+}
+
+/* Menü bağlantıları tek satırda kalsın; dil/tema düğmelerine yer açmak için
+   orta genişlikte (≤1120px) menü ☰ düğmesine geçer */
+.lp-nav__link {
+  white-space: nowrap;
+}
+
+@media (max-width: 1120px) {
+  .lp-nav {
+    display: none;
+  }
+
+  .lp-header__actions {
+    margin-left: auto;
+  }
+
+  .lp-burger {
+    display: grid;
+  }
+}
+
+/* Telefonda dil/tema başlıkta değil menüde. (.lp-hide-sm dosyanın başında
+   tanımlı; .lp-prefs ondan sonra geldiği için burada ayrıca gizlenir.) */
+@media (max-width: 600px) {
+  .lp-prefs {
+    display: none;
   }
 }
