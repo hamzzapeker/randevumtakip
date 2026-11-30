@@ -16,6 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -61,6 +62,12 @@ public class SecurityConfig {
     public static final String CODE_UNAUTHENTICATED = "UNAUTHENTICATED";
     public static final String CODE_FORBIDDEN = "FORBIDDEN";
 
+    // CSRF tokenı eksik ya da eşleşmiyor: genelde sayfa uzun süre açık kalmış
+    // ya da oturum yenilenmiştir. Yetkisizlikten ayrı tutulur ki kullanıcıya
+    // "yetkin yok" yerine "sayfayı yenile" denebilsin.
+    public static final String CODE_CSRF_INVALID = "CSRF_INVALID";
+    public static final String MSG_CSRF_INVALID = "Sayfanın süresi doldu, lütfen sayfayı yenile.";
+
     // Siteye izin verilen adresler (virgülle ayrılır).
     // Canlıda: APP_CORS_ORIGINS=https://randevumtakip.com
     @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:5174}")
@@ -101,9 +108,15 @@ public class SecurityConfig {
                 .authenticationEntryPoint((request, response, exception) ->
                     writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
                             CODE_UNAUTHENTICATED, MSG_UNAUTHORIZED))
-                .accessDeniedHandler((request, response, exception) ->
-                    writeError(response, HttpServletResponse.SC_FORBIDDEN,
-                            CODE_FORBIDDEN, MSG_FORBIDDEN))
+                .accessDeniedHandler((request, response, exception) -> {
+                    if (exception instanceof CsrfException) {
+                        writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                                CODE_CSRF_INVALID, MSG_CSRF_INVALID);
+                    } else {
+                        writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                                CODE_FORBIDDEN, MSG_FORBIDDEN);
+                    }
+                })
             )
 
             .authorizeHttpRequests(auth -> auth

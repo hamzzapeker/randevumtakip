@@ -67,8 +67,9 @@ Spring, `app.x.y` ayarlarını `APP_X_Y` ortam değişkeninden de okur.
   Dışarıdan çağrılan, listede olmayan bir adres varsa (izleme, webhook) çıkıştan önce eklenmeli.
 - **`/api/database-check` artık yalnızca platform yöneticisine açık.** Uptime izleme
   bu adresi kullanıyorsa **`/api/health`** adresine çevir.
-- 401/403 yanıtları JSON: `{"code":"UNAUTHENTICATED|FORBIDDEN","error":…,"message":…}`.
-  Rol yoksa 401, rol var ama işletme yanlışsa 403.
+- 401/403 yanıtları JSON: `{"code":"UNAUTHENTICATED|FORBIDDEN|CSRF_INVALID","error":…,"message":…}`.
+  Rol yoksa 401, rol var ama işletme yanlışsa 403 `FORBIDDEN`, CSRF tokenı eksik/eski
+  ise 403 `CSRF_INVALID` ("Sayfanın süresi doldu, lütfen sayfayı yenile.").
 - Frontend ve backend **birlikte** yüklenmeli (`adminFetch` 403 mesajı).
 - Açık oturumlar uygulama yeniden başlayınca düşer; yöneticiler yeniden giriş yapar.
   Müşteriler "beni hatırla" çereziyle otomatik içeri alınır.

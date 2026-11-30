@@ -23,6 +23,13 @@
     yetkin yok. Farklı bir hesapla giriş yapmış olabilirsin."), yanıttaki `code`
     alanına göre karar ver.
 
+- [x] 🟡 **CSRF reddi "yetkin yok" olarak görünüyor** — **yapıldı**
+  - **Sorun:** Geçersiz ya da eksik CSRF tokenı, yetkisizlikle aynı 403 `FORBIDDEN`
+    koduyla dönüyor. İşletme paneli bu durumda "Farklı bir hesapla giriş yapmış
+    olabilirsin" diyor; asıl sebep sayfanın eski kalmış olması.
+  - **Çözüm:** Backend CSRF reddinde 403 `CSRF_INVALID` dönsün; panel "Sayfanın süresi
+    doldu, lütfen sayfayı yenile" göstersin.
+
 - [ ] 🟠 **İki panelin oturum çakışması** (K2'den önce de vardı)
   - **Sorun:** İşletme paneli ve platform paneli aynı tarayıcıda aynı `JSESSIONID`
     çerezini paylaşıyor. İki giriş ucu da girişte eski oturumu siliyor

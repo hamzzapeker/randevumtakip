@@ -426,6 +426,51 @@ class SecurityRulesTest {
     }
 
     // ===============================================================
+    // 8) CSRF reddi yetkisizlikten ayrı bir kodla döner
+    //    (panel "Sayfanın süresi doldu, lütfen sayfayı yenile" gösterir)
+    // ===============================================================
+
+    @Test
+    void csrfTokeniYoksa_403CsrfInvalid() throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(
+                        request(HttpMethod.PUT, "/api/businesses/" + A + "/settings")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}")
+                                .session(session().admin(A)))
+                .andReturn().getResponse();
+
+        assertDenied(response, 403, SecurityConfig.CODE_CSRF_INVALID);
+        assertThat(response.getContentAsString(StandardCharsets.UTF_8))
+                .contains(SecurityConfig.MSG_CSRF_INVALID);
+    }
+
+    @Test
+    void csrfTokeniEslesmezse_403CsrfInvalid() throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(
+                        request(HttpMethod.POST, "/api/businesses/" + A + "/time-offs")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}")
+                                .cookie(new Cookie("XSRF-TOKEN", CSRF))
+                                .header("X-XSRF-TOKEN", "eski-sayfadan-kalan-token")
+                                .session(session().admin(A)))
+                .andReturn().getResponse();
+
+        assertDenied(response, 403, SecurityConfig.CODE_CSRF_INVALID);
+    }
+
+    @Test
+    void girissizKullanici_eskiTokenlaGirisDenerse_403CsrfInvalid() throws Exception {
+        // Giriş ekranı herkese açık; CSRF yine de kontrol edilir
+        MockHttpServletResponse response = mockMvc.perform(
+                        request(HttpMethod.POST, "/api/admin/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                .andReturn().getResponse();
+
+        assertDenied(response, 403, SecurityConfig.CODE_CSRF_INVALID);
+    }
+
+    // ===============================================================
     // Yardımcılar
     // ===============================================================
 

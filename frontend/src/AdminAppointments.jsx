@@ -82,6 +82,11 @@ async function adminFetch(url, options = {}) {
       // Gövde JSON değilse genel mesajı göster
     }
 
+    // Güvenlik tokenı eskimiş (sayfa uzun süre açık kalmış ya da oturum yenilenmiş)
+    if (body?.code === 'CSRF_INVALID') {
+      throw new Error('Sayfanın süresi doldu, lütfen sayfayı yenile.');
+    }
+
     if (body?.code === 'FORBIDDEN' || !(body?.error || body?.message)) {
       throw new Error(
         'Bu işlem için yetkin yok. Farklı bir hesapla giriş yapmış olabilirsin; '
