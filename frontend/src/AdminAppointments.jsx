@@ -66,8 +66,30 @@ async function adminFetch(url, options = {}) {
     credentials: 'include',
   });
 
+  // 401: giriş yok ya da bu panelin oturumu düşmüş
+  // (ör. aynı tarayıcıda platform paneline giriş yapıldıysa)
   if (response.status === 401) {
     throw new Error('Oturum sona erdi. Lütfen yeniden giriş yap.');
+  }
+
+  // 403: giriş var ama bu işletme/işlem için yetki yok
+  if (response.status === 403) {
+    let body = null;
+
+    try {
+      body = await response.clone().json();
+    } catch {
+      // Gövde JSON değilse genel mesajı göster
+    }
+
+    if (body?.code === 'FORBIDDEN' || !(body?.error || body?.message)) {
+      throw new Error(
+        'Bu işlem için yetkin yok. Farklı bir hesapla giriş yapmış olabilirsin; '
+          + 'çıkış yapıp kendi hesabınla yeniden giriş yap.'
+      );
+    }
+
+    throw new Error(body.error || body.message);
   }
 
   return response;

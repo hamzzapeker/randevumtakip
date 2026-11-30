@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -27,6 +28,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static org.springframework.http.HttpMethod.DELETE;
@@ -155,16 +157,16 @@ public class SecurityConfig {
                         B + "/customer-push/unsubscribe").access(customerOf())
 
                 // --- Platform yöneticisi ---
-                .requestMatchers("/api/platform-admin/**").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
-                .requestMatchers(GET, "/api/database-check").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
-                .requestMatchers(GET, "/api/businesses").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
-                .requestMatchers(POST, "/api/businesses").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
-                .requestMatchers(PUT, "/api/businesses/{id}").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
-                .requestMatchers(PATCH, "/api/businesses/{id}/status").hasRole(SessionPrincipal.ROLE_PLATFORM_ADMIN)
+                .requestMatchers("/api/platform-admin/**").access(platformAdmin())
+                .requestMatchers(GET, "/api/database-check").access(platformAdmin())
+                .requestMatchers(GET, "/api/businesses").access(platformAdmin())
+                .requestMatchers(POST, "/api/businesses").access(platformAdmin())
+                .requestMatchers(PUT, "/api/businesses/{id}").access(platformAdmin())
+                .requestMatchers(PATCH, "/api/businesses/{id}/status").access(platformAdmin())
 
                 // --- İşletme yöneticisinin kendi hesabı ---
-                .requestMatchers(GET, "/api/admin/me").hasRole(SessionPrincipal.ROLE_BUSINESS_ADMIN)
-                .requestMatchers(POST, "/api/admin/change-password").hasRole(SessionPrincipal.ROLE_BUSINESS_ADMIN)
+                .requestMatchers(GET, "/api/admin/me").access(businessAdmin())
+                .requestMatchers(POST, "/api/admin/change-password").access(businessAdmin())
 
                 // --- O işletmenin yöneticisi: işletme altındaki diğer her şey ---
                 // randevular, hizmetler, çalışma saatleri, kapalı zamanlar,
@@ -182,28 +184,57 @@ public class SecurityConfig {
         return http.build();
     }
 
+    // -----------------------------------------------------------------
+    // Yetki kuralları
+    //
+    // 401 ile 403 ayrımı:
+    //  * Gerekli rol HİÇ yoksa (girişsiz, ya da başka türde bir oturum,
+    //    ör. işletme panelinde yalnızca platform oturumu kalmışsa) 401.
+    //    Frontend bunu "oturum sona erdi, yeniden giriş yap" diye gösterir.
+    //  * Rol var ama adresteki {businessId} oturumdaki işletme değilse 403.
+    //
+    // Rol eksikliği InsufficientAuthenticationException ile bildirilir;
+    // Spring Security bunu authenticationEntryPoint'e (401) yönlendirir.
+    // -----------------------------------------------------------------
+
+    static AuthorizationManager<RequestAuthorizationContext> platformAdmin() {
+        return requireRole(SessionPrincipal::isPlatformAdmin);
+    }
+
+    static AuthorizationManager<RequestAuthorizationContext> businessAdmin() {
+        return requireRole(SessionPrincipal::isBusinessAdmin);
+    }
+
     // Rol + adresteki {businessId} oturumdaki yöneticinin işletmesi mi?
     static AuthorizationManager<RequestAuthorizationContext> adminOf() {
-        return businessMatch(SessionPrincipal::isAdminOf);
+        return businessMatch(SessionPrincipal::isBusinessAdmin, SessionPrincipal::isAdminOf);
     }
 
     // Rol + adresteki {businessId} müşterinin giriş yaptığı işletme mi?
     static AuthorizationManager<RequestAuthorizationContext> customerOf() {
-        return businessMatch(SessionPrincipal::isCustomerOf);
+        return businessMatch(SessionPrincipal::isCustomer, SessionPrincipal::isCustomerOf);
+    }
+
+    private static AuthorizationManager<RequestAuthorizationContext> requireRole(
+            Predicate<SessionPrincipal> hasRole) {
+
+        return (Supplier<? extends Authentication> authentication,
+                RequestAuthorizationContext context) -> {
+
+            principalWithRole(authentication.get(), hasRole);
+            return new AuthorizationDecision(true);
+        };
     }
 
     private static AuthorizationManager<RequestAuthorizationContext> businessMatch(
+            Predicate<SessionPrincipal> hasRole,
             BiPredicate<SessionPrincipal, UUID> rule) {
 
         return (Supplier<? extends Authentication> authentication,
                 RequestAuthorizationContext context) -> {
 
-            Authentication current = authentication.get();
-
-            if (current == null
-                    || !(current.getPrincipal() instanceof SessionPrincipal principal)) {
-                return new AuthorizationDecision(false);
-            }
+            // Rol yoksa burada 401 fırlatılır
+            SessionPrincipal principal = principalWithRole(authentication.get(), hasRole);
 
             UUID businessId;
 
@@ -213,8 +244,22 @@ public class SecurityConfig {
                 return new AuthorizationDecision(false);
             }
 
+            // Rol var; işletme eşleşmiyorsa 403
             return new AuthorizationDecision(rule.test(principal, businessId));
         };
+    }
+
+    private static SessionPrincipal principalWithRole(
+            Authentication authentication,
+            Predicate<SessionPrincipal> hasRole) {
+
+        if (authentication != null
+                && authentication.getPrincipal() instanceof SessionPrincipal principal
+                && hasRole.test(principal)) {
+            return principal;
+        }
+
+        throw new InsufficientAuthenticationException(MSG_UNAUTHORIZED);
     }
 
     private static void writeError(

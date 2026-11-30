@@ -19,6 +19,18 @@ public record SessionPrincipal(
     public static final String ROLE_BUSINESS_ADMIN = "BUSINESS_ADMIN";
     public static final String ROLE_CUSTOMER = "CUSTOMER";
 
+    public boolean isPlatformAdmin() {
+        return platformAdminUserId != null;
+    }
+
+    public boolean isBusinessAdmin() {
+        return businessAdminUserId != null && adminBusinessId != null;
+    }
+
+    public boolean isCustomer() {
+        return customerId != null && customerBusinessId != null;
+    }
+
     public boolean isAdminOf(UUID businessId) {
         return businessAdminUserId != null
                 && adminBusinessId != null

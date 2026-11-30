@@ -288,17 +288,20 @@ class SecurityRulesTest {
         assertDenied(send(endpoint, B, session().admin(A)), 403, SecurityConfig.CODE_FORBIDDEN);
     }
 
-    @ParameterizedTest(name = "[A müşterisi, A adresi] {0} -> 403")
+    // Gerekli rol (BUSINESS_ADMIN) hiç yok: 401. Frontend bunu "oturum sona erdi"
+    // olarak gösterir ve kullanıcıyı yeniden girişe yönlendirir.
+    @ParameterizedTest(name = "[A müşterisi, A adresi] {0} -> 401")
     @MethodSource("businessAdminEndpoints")
-    void ayniIsletmeninMusterisi_yoneticiUclarinda403(String endpoint) throws Exception {
-        // İşletme eşleşiyor ama rol yanlış (CUSTOMER)
-        assertDenied(send(endpoint, A, session().customer(A)), 403, SecurityConfig.CODE_FORBIDDEN);
+    void ayniIsletmeninMusterisi_yoneticiUclarinda401(String endpoint) throws Exception {
+        assertDenied(send(endpoint, A, session().customer(A)), 401, SecurityConfig.CODE_UNAUTHENTICATED);
     }
 
-    @ParameterizedTest(name = "[platform yöneticisi] {0} -> 403")
+    // Tarayıcıda yalnızca platform oturumu kaldığında işletme paneli bunu görür
+    // (iki panelin oturum çakışması): 401 -> "oturum sona erdi".
+    @ParameterizedTest(name = "[platform yöneticisi] {0} -> 401")
     @MethodSource("businessAdminEndpoints")
-    void platformYoneticisi_isletmeUclarinda403(String endpoint) throws Exception {
-        assertDenied(send(endpoint, A, session().platform()), 403, SecurityConfig.CODE_FORBIDDEN);
+    void platformYoneticisi_isletmeUclarinda401(String endpoint) throws Exception {
+        assertDenied(send(endpoint, A, session().platform()), 401, SecurityConfig.CODE_UNAUTHENTICATED);
     }
 
     @Test
@@ -321,10 +324,16 @@ class SecurityRulesTest {
         assertPassesSecurity(send(endpoint, A, session().admin(A)));
     }
 
-    @ParameterizedTest(name = "[A müşterisi] {0} -> 403")
+    @ParameterizedTest(name = "[A müşterisi] {0} -> 401")
     @MethodSource("businessAdminAccountEndpoints")
-    void yoneticiHesapUclari_musteriye403(String endpoint) throws Exception {
-        assertDenied(send(endpoint, A, session().customer(A)), 403, SecurityConfig.CODE_FORBIDDEN);
+    void yoneticiHesapUclari_musteriye401(String endpoint) throws Exception {
+        assertDenied(send(endpoint, A, session().customer(A)), 401, SecurityConfig.CODE_UNAUTHENTICATED);
+    }
+
+    @ParameterizedTest(name = "[platform yöneticisi] {0} -> 401")
+    @MethodSource("businessAdminAccountEndpoints")
+    void yoneticiHesapUclari_platformYoneticisine401(String endpoint) throws Exception {
+        assertDenied(send(endpoint, A, session().platform()), 401, SecurityConfig.CODE_UNAUTHENTICATED);
     }
 
     // ===============================================================
@@ -344,11 +353,18 @@ class SecurityRulesTest {
         assertDenied(send(endpoint, B, session().customer(A)), 403, SecurityConfig.CODE_FORBIDDEN);
     }
 
-    @ParameterizedTest(name = "[A yöneticisi, A adresi] {0} -> 403")
+    @ParameterizedTest(name = "[A yöneticisi, A adresi] {0} -> 401")
     @MethodSource("customerEndpoints")
-    void ayniIsletmeninYoneticisi_musteriUclarinda403(String endpoint) throws Exception {
-        // İşletme eşleşiyor ama rol yanlış (BUSINESS_ADMIN)
-        assertDenied(send(endpoint, A, session().admin(A)), 403, SecurityConfig.CODE_FORBIDDEN);
+    void ayniIsletmeninYoneticisi_musteriUclarinda401(String endpoint) throws Exception {
+        // İşletme eşleşiyor ama gerekli rol (CUSTOMER) hiç yok
+        assertDenied(send(endpoint, A, session().admin(A)), 401, SecurityConfig.CODE_UNAUTHENTICATED);
+    }
+
+    @ParameterizedTest(name = "[A yöneticisi + B müşterisi, A adresi] {0} -> 403")
+    @MethodSource("customerEndpoints")
+    void baskaIsletmeninMusterisiOlanYonetici_musteriUclarinda403(String endpoint) throws Exception {
+        // CUSTOMER rolü var ama B için; adres A. Rol var, işletme yanlış: 403
+        assertDenied(send(endpoint, A, session().admin(A).customer(B)), 403, SecurityConfig.CODE_FORBIDDEN);
     }
 
     // ===============================================================
@@ -361,10 +377,17 @@ class SecurityRulesTest {
         assertPassesSecurity(send(endpoint, A, session().platform()));
     }
 
-    @ParameterizedTest(name = "[A yöneticisi] {0} -> 403")
+    // Tarayıcıda yalnızca işletme oturumu kaldığında platform paneli bunu görür: 401
+    @ParameterizedTest(name = "[A yöneticisi] {0} -> 401")
     @MethodSource("platformAdminEndpoints")
-    void platformUclari_isletmeYoneticisine403(String endpoint) throws Exception {
-        assertDenied(send(endpoint, A, session().admin(A)), 403, SecurityConfig.CODE_FORBIDDEN);
+    void platformUclari_isletmeYoneticisine401(String endpoint) throws Exception {
+        assertDenied(send(endpoint, A, session().admin(A)), 401, SecurityConfig.CODE_UNAUTHENTICATED);
+    }
+
+    @ParameterizedTest(name = "[A müşterisi] {0} -> 401")
+    @MethodSource("platformAdminEndpoints")
+    void platformUclari_musteriye401(String endpoint) throws Exception {
+        assertDenied(send(endpoint, A, session().customer(A)), 401, SecurityConfig.CODE_UNAUTHENTICATED);
     }
 
     // ===============================================================

@@ -4,7 +4,12 @@
 
 ## Güvenlik ve oturum
 
-- [ ] 🟠 **401/403 mesaj gerilemesi** (K2 değişikliğiyle geldi)
+- [x] 🟠 **401/403 mesaj gerilemesi** (K2 değişikliğiyle geldi) — **yapıldı**
+  - Backend: gerekli rol yoksa 401 `UNAUTHENTICATED`, rol var ama işletme yanlışsa
+    403 `FORBIDDEN`; listede olmayan yollar girişliyken 403 kalır. Frontend
+    (`adminFetch`): 403'te anlamlı mesaj. `SecurityRulesTest` güncellendi (334 senaryo).
+  - Not: platform panelinde ortak istek fonksiyonu yok; 401'i oturum uyarısına
+    çevirmesi "İki panelin oturum çakışması" maddesiyle birlikte ele alınmalı.
   - **Sorun:** Tarayıcıda platform yöneticisi oturumu varken işletme paneli bir istek
     attığında backend artık 401 yerine 403 dönüyor (kullanıcı "giriş yapmış ama yetkisiz"
     sayılıyor). Panelin ortak istek fonksiyonu yalnızca 401'de "Oturum sona erdi. Lütfen
