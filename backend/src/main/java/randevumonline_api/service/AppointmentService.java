@@ -527,14 +527,21 @@ private void validateTimeOff(
                     "Bu randevu zaten iptal edilmiş.");
         }
 
+        // Başlangıç saati geçmiş (ya da başlamış) randevunun iptali, yanlış
+        // girilmiş bir kaydın düzeltilmesidir: kimseye bildirim gitmez (O4).
+        boolean alreadyStarted = !appointment.getStartTime()
+                .isAfter(businessClock.now(appointment.getBusiness().getZoneId()));
+
         appointment.setStatus("CANCELLED");
 
         Appointment saved = appointmentRepository.save(appointment);
 
         // Müşteriye iptal SMS'i (işlem kaydedildikten sonra gider)
-        events.publishEvent(new AppointmentEvent(
-                saved.getId(),
-                AppointmentEvent.Kind.CANCELLED_BY_BUSINESS));
+        if (!alreadyStarted) {
+            events.publishEvent(new AppointmentEvent(
+                    saved.getId(),
+                    AppointmentEvent.Kind.CANCELLED_BY_BUSINESS));
+        }
 
         return saved;
     }
@@ -564,15 +571,23 @@ private void validateTimeOff(
                         "Bu işletmede randevu bulunamadı."));
 
         ZoneId zone = appointment.getBusiness().getZoneId();
-
-        if (!newStartTime.isAfter(businessClock.now(zone))) {
-            throw new IllegalArgumentException(
-                    "Yeni randevu zamanı gelecekte olmalıdır.");
-        }
+        LocalDateTime now = businessClock.now(zone);
 
         if ("CANCELLED".equals(appointment.getStatus())) {
             throw new IllegalArgumentException(
                     "İptal edilmiş randevu yeniden planlanamaz.");
+        }
+
+        // Başlangıç saati geçmiş (ya da başlamış) randevu ertelenemez (O4)
+        if (!appointment.getStartTime().isAfter(now)) {
+            throw new IllegalArgumentException(
+                    "Geçmiş bir randevu ertelenemez. "
+                            + "Müşteri için yeni bir randevu oluşturabilirsin.");
+        }
+
+        if (!newStartTime.isAfter(now)) {
+            throw new IllegalArgumentException(
+                    "Yeni randevu zamanı gelecekte olmalıdır.");
         }
 
         ServiceOffering service = appointment.getService();

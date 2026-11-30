@@ -109,3 +109,38 @@
   - **Çözüm:** İşletmeye deneme bitiş tarihi (`trial_ends_on`) ekle; ücret tanımlıysa
     ve deneme bittiyse `paid_until` yokken de bekleme süresi sonunda askıya al.
     Platform panelinde "Deneme süresi" ve "İlk ödeme bekleniyor" durumlarını ayrı göster.
+
+## İlk müşterilerden sonra
+
+- [ ] 🟠 **O4: Randevu durumları, Geldi/Gelmedi, değişiklik geçmişi**
+  v1.0'da yapılan küçük kısım: geçmiş bir randevunun iptalinde hiçbir SMS/bildirim
+  gitmiyor ve geçmiş randevu ertelenemiyor (`PastAppointmentChangesTest`). Geri kalanı:
+  - **Durumlar:** `BOOKED` (Aktif / Geçti, işaretlenmedi), `COMPLETED` (Geldi),
+    `NO_SHOW` (Gelmedi, yeni — CHECK kuralına eklenmeli), `CANCELLED` (İptal).
+  - **İzinli geçişler** (tek yerde, `AppointmentStatus` geçiş tablosu; izinsiz geçiş 400):
+    | Geçiş | Kim | Ne zaman |
+    |---|---|---|
+    | BOOKED → CANCELLED | Müşteri | Yalnızca gelecekte ve iptal süresi içinde |
+    | BOOKED → CANCELLED | İşletme | Her zaman (geçmişte = yanlış kayıt düzeltmesi, bildirim yok) |
+    | BOOKED → COMPLETED / NO_SHOW | İşletme / sistem | Yalnızca başlangıç saatinden sonra |
+    | COMPLETED ↔ NO_SHOW | İşletme | Yanlış işaretlemeyi düzeltme |
+    | COMPLETED / NO_SHOW → BOOKED | İşletme | "İşareti geri al" |
+    | CANCELLED → herhangi biri | — | İzin yok; gerekirse yeni randevu |
+    | Erteleme | İşletme | Yalnızca gelecekteki BOOKED (v1.0'da yapıldı) |
+  - **Otomatik tamamlama (karma):** İşletme panelde "Geldi / Gelmedi" işaretler;
+    işaretlenmeyenler bitişten 24 saat sonra zamanlayıcıyla `COMPLETED` olur (aktör
+    `SYSTEM`). Migration'da bitişinden 24 saati geçmiş `BOOKED` kayıtlar `COMPLETED` yapılır.
+    Müşteri kartında "Geldi" ve gelir yalnızca `COMPLETED`'dan; "Gelmedi" ayrıca sayılır.
+  - **Değişiklik geçmişi:** Yalnızca eklenen `appointment_history` tablosu: zaman, aktör
+    (`CUSTOMER` / `BUSINESS` / `SYSTEM`) + yönetici kimliği, işlem (`CREATED`,
+    `RESCHEDULED`, `CANCELLED`, `COMPLETED`, `NO_SHOW`, `REVERTED`), önceki/yeni durum,
+    erteleme için eski/yeni saat, isteğe bağlı neden (≤ 200 karakter). Hızlı liste için
+    `appointment` üzerinde özet: `status_changed_at`, `status_changed_by`, `cancel_reason`.
+  - **İptal nedeni:** İşletme hızlı seçenekler ("Müşteri aradı", "Personel yok", "İşletme
+    kapalı", "Diğer") + isteğe bağlı not; müşteri isteğe bağlı kısa neden (zorunlu değil).
+  - **Panelde:** "İptal · müşteri" / "İptal · işletme" / "Geldi" / "Gelmedi" etiketleri;
+    geçmiş ve işaretlenmemiş randevularda "Geldi / Gelmedi" düğmeleri; randevu
+    ayrıntısında zaman çizelgesi ("28 Kas 14:05 · Müşteri iptal etti · *Hastayım*").
+    Müşteri "Randevularım"da yalnızca kimin iptal ettiğini görür, işletmenin notunu görmez.
+    Eski iptaller "İptal · kayıt yok"; V21 otomatik iptali `SYSTEM`.
+  - **Bildirim:** COMPLETED / NO_SHOW işaretlemesinde SMS yok.
