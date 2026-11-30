@@ -24,8 +24,15 @@ public class BusinessSettingsService {
             String address,
             String mapUrl,
             String instagram,
-            Integer customerCancelMinHours
+            Integer customerCancelMinHours,
+            // O3: boş gelirse mevcut değer korunur (eski istemciler göndermez)
+            Integer maxBookingDaysAhead,
+            Integer maxActiveAppointmentsPerCustomer
     ) {}
+
+    // O3 ayarlarının sınırları (veritabanındaki CHECK kurallarıyla aynı, V21)
+    public static final int MAX_BOOKING_DAYS_LIMIT = 365;
+    public static final int MAX_ACTIVE_APPOINTMENTS_LIMIT = 20;
 
     @Transactional(readOnly = true)
     public Business get(UUID businessId) {
@@ -58,6 +65,29 @@ public class BusinessSettingsService {
         }
 
         business.setCustomerCancelMinHours(hours);
+
+        Integer days = input.maxBookingDaysAhead();
+
+        if (days != null) {
+            if (days < 1 || days > MAX_BOOKING_DAYS_LIMIT) {
+                throw new IllegalArgumentException(
+                        "İleri tarih sınırı 1 ile " + MAX_BOOKING_DAYS_LIMIT + " gün arasında olmalı.");
+            }
+
+            business.setMaxBookingDaysAhead(days);
+        }
+
+        Integer active = input.maxActiveAppointmentsPerCustomer();
+
+        if (active != null) {
+            if (active < 1 || active > MAX_ACTIVE_APPOINTMENTS_LIMIT) {
+                throw new IllegalArgumentException(
+                        "Müşteri başına aktif randevu sınırı 1 ile "
+                                + MAX_ACTIVE_APPOINTMENTS_LIMIT + " arasında olmalı.");
+            }
+
+            business.setMaxActiveAppointmentsPerCustomer(active);
+        }
 
         return businessRepository.save(business);
     }

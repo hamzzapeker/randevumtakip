@@ -42,6 +42,17 @@ public class GlobalExceptionHandler {
                 "VERITABANI KURALI IHLALI: " + detail
         );
 
+        // Aynı müşterinin çakışan randevusu (V21): aynı anda gelen iki istek
+        if (detail.contains("ex_appointment_customer_no_overlap")) {
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "error",
+                            "Bu saatte zaten bir randevun var. "
+                                    + "Lütfen başka bir saat seç."
+                    ));
+        }
+
         if (detail.contains("ex_appointment_no_overlap")) {
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)

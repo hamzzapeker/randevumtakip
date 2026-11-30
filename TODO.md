@@ -51,7 +51,11 @@
 
 ## Randevu mantığı
 
-- [ ] 🟠 **Aynı müşteri aynı saatte birden fazla randevu alabiliyor** (analiz: O3)
+- [x] 🟠 **Aynı müşteri aynı saatte birden fazla randevu alabiliyor** (analiz: O3) — **yapıldı (V21)**
+  - Müşteri online randevusunda: en fazla 30 gün ileri, aynı anda en fazla 3 aktif
+    randevu (ikisi de işletme ayarı), aynı müşteri çakışan saate ikinci randevu alamaz,
+    gönderilen saat gerçekten boş bir slot olmalı. Panelden elle randevuda yalnızca
+    müşteri çakışması kontrol edilir. Veritabanında `ex_appointment_customer_no_overlap`.
   - **Sorun:** Çakışma kuralı (`ex_appointment_no_overlap`) yalnızca çalışan bazında.
     Aynı müşteri, farklı çalışanlara aynı saate randevu alabiliyor. Geliştirme
     veritabanında örnek var: 20 Kasım 09:30, "Hamza Pekerr" için iki aktif randevu.

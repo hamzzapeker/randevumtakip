@@ -82,7 +82,9 @@ public class ManualAppointmentService {
 
         customer = customerRepository.save(customer);
 
-        Appointment appointment = appointmentService.createAppointment(
+        // Yönetici: ileri tarih / aktif randevu / slot sınırları uygulanmaz,
+        // aynı müşterinin çakışan randevusu yine engellenir
+        Appointment appointment = appointmentService.createAppointmentByBusiness(
                 businessId,
                 serviceId,
                 customer.getId(),

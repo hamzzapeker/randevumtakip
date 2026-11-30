@@ -10,8 +10,8 @@ tablosu ve ilgili migration bölümü aynı commit'te güncellenir.
 |---|---|
 | Canlıya en son yüklenen commit | **Bilinmiyor**: repo 30.11.2026'da git'e alındı, öncesinin kaydı yok |
 | Canlıdaki son migration | **Bilinmiyor**: çıkıştan önce aşağıdaki sorguyla bak |
-| Repodaki son migration | `V20__appointment_timestamptz.sql` |
-| Canlıya bekleyen commit'ler | `bb29390` (K1), `ecee489` (K2), `614605d` (401/403), K3 (V20), ve sonrası |
+| Repodaki son migration | `V21__customer_booking_rules.sql` |
+| Canlıya bekleyen commit'ler | `bb29390` (K1), `ecee489` (K2), `614605d` (401/403), `b6abaf8` (K3, V20), O3 (V21), ve sonrası |
 
 ```sql
 -- Canlıda hangi migration'lar çalışmış?
@@ -105,7 +105,7 @@ Flyway migration'ları kendiliğinden geri alınmaz. Sorun çıkarsa:
 |---|---|---|---|---|
 | V1–V19 | mevcut | Çekirdek şema … müşteri push | — | Repoda var; canlıdaki son sürüm bilinmiyor |
 | V20 | `V20__appointment_timestamptz.sql` | K3: `appointment` zamanlarını `timestamptz`'e çevirme | Evet (dönüşüm) | Repoda; yerelde 30.11.2026'da uygulandı (0,55 sn, 35 randevu) |
-| V21 | *(henüz yok)* | O3: aynı müşteri için çakışma kuralı + işletme ayarları | Evet (çakışan geçmiş kayıtlar iptal) | **Planlandı, onaylandı** |
+| V21 | `V21__customer_booking_rules.sql` | O3: aynı müşteri için çakışma kuralı + işletme ayarları | Evet (çakışan geçmiş kayıtlar iptal) | Repoda; yerelde 30.11.2026'da uygulandı (0,52 sn, 1 randevu otomatik iptal) |
 
 Her migration için aşağıdaki şablon doldurulur:
 
@@ -151,13 +151,22 @@ Her migration için aşağıdaki şablon doldurulur:
   bekleyecek). Jar ve migration birlikte yüklenmeli.
 - **Geri dönüş:** Yedekten geri yükleme.
 
-### V21 — O3 müşteri çakışması (planlandı)
-- **Ne yapar:** Aynı müşterinin iptal edilmemiş, saatleri çakışan randevularını
-  engelleyen veritabanı kuralı; işletmeye `max_booking_days_ahead` (varsayılan 30) ve
-  `max_active_appointments_per_customer` (varsayılan 3) ayarları.
-- **Veri etkisi:** Geçmişte kalmış çakışan çiftlerde önce oluşturulan korunur,
-  diğeri `CANCELLED` yapılır ve notuna otomatik iptal açıklaması eklenir (SMS gitmez).
-  **Gelecekteki** bir çakışma varsa migration durur, elle karar gerekir.
+### V21__customer_booking_rules.sql — O3 müşteri randevu kuralları
+- **Ne yapar:** `business` tablosuna `max_booking_days_ahead` (varsayılan 30, 1–365) ve
+  `max_active_appointments_per_customer` (varsayılan 3, 1–20) ayarları; aynı müşterinin
+  iptal edilmemiş, saatleri çakışan randevularını engelleyen
+  `ex_appointment_customer_no_overlap` kuralı (müşteri kaydı olmayan eski randevular hariç).
+- **Veri etkisi:** Geçmişte kalmış çakışmalarda önce oluşturulan korunur, sonraki
+  `CANCELLED` yapılır ve notuna `[V21: aynı müşterinin çakışan randevusu, otomatik iptal]`
+  eklenir (silme yok, SMS gitmez). **Gelecekteki** bir çakışma varsa migration
+  `RAISE EXCEPTION` ile durur ve hiçbir değişiklik kalmaz; elle karar gerekir.
+  30 gün / 3 randevu sınırları mevcut kayıtlara dokunmaz, yalnızca yeni randevulara uygulanır.
+- **Kod tarafı (aynı sürüm):** müşterinin online randevusunda 4 kural (ileri tarih,
+  aktif randevu sınırı, müşteri çakışması, saat gerçekten boş slot mu); panelden elle
+  eklenen randevularda yalnızca müşteri çakışması. Müşteri sayfasının `day-schedule`
+  ucu sınırın ötesindeki günleri boş döner. İşletme ayarlarında iki yeni alan
+  (frontend de güncellendi). **Frontend ve backend birlikte yüklenmeli.**
+- **Çalışma süresi / kilit:** Yerelde 0,52 sn. Kısıt eklenirken `appointment` kilitlenir.
 - **Çıkış öncesi sorgu:**
   ```sql
   SELECT a.id, b.id, a.customer_id, a.start_time, b.start_time, a.start_time > now() AS gelecekte

@@ -75,7 +75,7 @@ class AppointmentTimeZoneTest {
 
         // İşletme saatiyle gece yarısına yakınken gün değiştiği için atla
         int hour = LocalTime.now(ISTANBUL).getHour();
-        assumeTrue(hour >= 2 && hour <= 21, "Gece yarısına yakın: test atlandı");
+        assumeTrue(hour >= 2 && hour <= 20, "Gece yarısına yakın: test atlandı");
 
         Business business = new Business();
         ReflectionTestUtils.setField(business, "id", businessId);
@@ -162,8 +162,13 @@ class AppointmentTimeZoneTest {
     void sunucuTokyoIken_isletmeSaatiyleGelecektekiBirSaatKabulEdilir() {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"));
 
-        // İstanbul'da 1 saat sonra = Tokyo'da 5 saat önce görünür
-        LocalDateTime oneHourLaterInIstanbul = istanbulNow().plusHours(1);
+        // İstanbul'da 1 saatten sonraki ilk yarım saatlik slot
+        // (= Tokyo'da 5 saat önce görünür). O3'ten beri saat bir slota
+        // denk gelmeli; çalışma saati 00:00'da başladığı için :00 ve :30.
+        LocalDateTime inOneHour = istanbulNow().plusHours(1);
+        LocalDateTime oneHourLaterInIstanbul = inOneHour
+                .withMinute(inOneHour.getMinute() < 30 ? 30 : 0)
+                .plusHours(inOneHour.getMinute() < 30 ? 0 : 1);
 
         Appointment created = service.createAppointment(
                 businessId, serviceId, customerId, oneHourLaterInIstanbul, null, null);

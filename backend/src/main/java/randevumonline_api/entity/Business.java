@@ -59,6 +59,14 @@ public class Business {
     @Column(name = "customer_cancel_min_hours", nullable = false)
     private int customerCancelMinHours = 2;
 
+    // Müşteri en fazla kaç gün sonrasına online randevu alabilir (V21, O3)
+    @Column(name = "max_booking_days_ahead", nullable = false)
+    private int maxBookingDaysAhead = 30;
+
+    // Bir müşterinin aynı anda en fazla kaç aktif (gelecekteki) randevusu olabilir (V21, O3)
+    @Column(name = "max_active_appointments_per_customer", nullable = false)
+    private int maxActiveAppointmentsPerCustomer = 3;
+
     // SMS bildirim ayarları (V11)
     @Column(name = "sms_confirmation", nullable = false)
     private boolean smsConfirmation = false;
@@ -194,6 +202,22 @@ public class Business {
 
     public void setCustomerCancelMinHours(int customerCancelMinHours) {
         this.customerCancelMinHours = customerCancelMinHours;
+    }
+
+    public int getMaxBookingDaysAhead() {
+        return maxBookingDaysAhead;
+    }
+
+    public void setMaxBookingDaysAhead(int maxBookingDaysAhead) {
+        this.maxBookingDaysAhead = maxBookingDaysAhead;
+    }
+
+    public int getMaxActiveAppointmentsPerCustomer() {
+        return maxActiveAppointmentsPerCustomer;
+    }
+
+    public void setMaxActiveAppointmentsPerCustomer(int maxActiveAppointmentsPerCustomer) {
+        this.maxActiveAppointmentsPerCustomer = maxActiveAppointmentsPerCustomer;
     }
 
     public boolean isSmsConfirmation() {

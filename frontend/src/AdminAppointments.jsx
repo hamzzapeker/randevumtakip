@@ -147,6 +147,8 @@ function AdminAppointments() {
     mapUrl: '',
     instagram: '',
     customerCancelMinHours: 2,
+    maxBookingDaysAhead: 30,
+    maxActiveAppointmentsPerCustomer: 3,
   };
   const [settingsForm, setSettingsForm] = useState(emptySettingsForm);
   const [settingsState, setSettingsState] = useState('idle');
@@ -1720,6 +1722,8 @@ async function saveRescheduledAppointment(appointmentId) {
       mapUrl: data.mapUrl || '',
       instagram: data.instagram || '',
       customerCancelMinHours: data.customerCancelMinHours ?? 2,
+      maxBookingDaysAhead: data.maxBookingDaysAhead ?? 30,
+      maxActiveAppointmentsPerCustomer: data.maxActiveAppointmentsPerCustomer ?? 3,
     });
   }
 
@@ -1761,6 +1765,10 @@ async function saveRescheduledAppointment(appointmentId) {
           body: JSON.stringify({
             ...settingsForm,
             customerCancelMinHours: Number(settingsForm.customerCancelMinHours),
+            maxBookingDaysAhead: Number(settingsForm.maxBookingDaysAhead),
+            maxActiveAppointmentsPerCustomer: Number(
+              settingsForm.maxActiveAppointmentsPerCustomer
+            ),
           }),
         }
       );
@@ -3410,6 +3418,50 @@ async function saveRescheduledAppointment(appointmentId) {
                         <span className="ap-hint">
                           Bu süreden sonra müşteri randevusunu sayfadan iptal
                           edemez, seni araması gerekir.
+                        </span>
+                      </label>
+
+                      <label className="ap-field ap-field--narrow">
+                        İleri tarih sınırı (gün)
+                        <input
+                          className="ap-input"
+                          type="number"
+                          min={1}
+                          max={365}
+                          required
+                          value={settingsForm.maxBookingDaysAhead}
+                          onChange={(event) =>
+                            updateSettings({
+                              maxBookingDaysAhead: event.target.value,
+                            })
+                          }
+                        />
+                        <span className="ap-hint">
+                          Müşteri en fazla bu kadar gün sonrasına online
+                          randevu alabilir (1–365). Panelden elle eklediğin
+                          randevular bu sınıra takılmaz.
+                        </span>
+                      </label>
+
+                      <label className="ap-field ap-field--narrow">
+                        Müşteri başına aktif randevu sınırı
+                        <input
+                          className="ap-input"
+                          type="number"
+                          min={1}
+                          max={20}
+                          required
+                          value={settingsForm.maxActiveAppointmentsPerCustomer}
+                          onChange={(event) =>
+                            updateSettings({
+                              maxActiveAppointmentsPerCustomer: event.target.value,
+                            })
+                          }
+                        />
+                        <span className="ap-hint">
+                          Bir müşterinin aynı anda alabileceği en fazla
+                          gelecekteki randevu sayısı (1–20). Panelden elle
+                          eklediğin randevular bu sınıra takılmaz.
                         </span>
                       </label>
                     </section>

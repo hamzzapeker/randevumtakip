@@ -91,6 +91,11 @@ public class AppointmentService {
                 businessId, serviceId, customerId, startTime, notes, null);
     }
 
+    // MÜŞTERİNİN ONLINE RANDEVUSU. Bütün müşteri kuralları uygulanır (O3):
+    //  * en fazla N gün ileri (işletme ayarı, varsayılan 30)
+    //  * aynı anda en fazla M aktif randevu (işletme ayarı, varsayılan 3)
+    //  * aynı müşteri çakışan saate ikinci randevu alamaz (çalışan farklı olsa bile)
+    //  * saat gerçekten boş bir slot olmalı (müşteri sayfasındaki listeyle aynı kural)
     // staffId boşsa: o saatte boş olan ve o gün en az randevusu olan
     // uygun çalışan seçilir. Doluysa: yalnızca o çalışana bakılır.
     @Transactional
@@ -101,6 +106,33 @@ public class AppointmentService {
             LocalDateTime startTime,
             String notes,
             UUID staffId) {
+
+        return create(businessId, serviceId, customerId, startTime, notes, staffId, true);
+    }
+
+    // İŞLETME PANELİNDEN ELLE RANDEVU (telefonla arayan / dükkâna gelen müşteri).
+    // Yönetici ileri tarih, aktif randevu sayısı ve slot hizası sınırlarına
+    // takılmaz; ama aynı müşteriye çakışan saatte ikinci randevu yazamaz.
+    @Transactional
+    public Appointment createAppointmentByBusiness(
+            UUID businessId,
+            UUID serviceId,
+            UUID customerId,
+            LocalDateTime startTime,
+            String notes,
+            UUID staffId) {
+
+        return create(businessId, serviceId, customerId, startTime, notes, staffId, false);
+    }
+
+    private Appointment create(
+            UUID businessId,
+            UUID serviceId,
+            UUID customerId,
+            LocalDateTime startTime,
+            String notes,
+            UUID staffId,
+            boolean byCustomer) {
 
         if (businessId == null || serviceId == null) {
             throw new IllegalArgumentException(
@@ -159,8 +191,24 @@ public class AppointmentService {
         LocalDateTime endTime = startTime.plusMinutes(
                 service.getDurationMinutes());
 
+        // Müşterinin bu işletmedeki randevuları (sınır ve çakışma kontrolleri)
+        List<Appointment> customerAppointments = appointmentRepository
+                .findByBusiness_IdAndCustomer_IdOrderByStartAtDesc(businessId, customerId);
+
+        if (byCustomer) {
+            LocalDateTime now = businessClock.now(zone);
+            validateBookingHorizon(business, startTime, now);
+            validateActiveLimit(business, customerAppointments, now);
+        }
+
+        validateCustomerOverlap(customerAppointments, startTime, endTime, null, byCustomer);
+
         validateWorkingHours(businessId, startTime, endTime);
         validateTimeOff(businessId, startTime, endTime);
+
+        if (byCustomer) {
+            validateFreeSlot(businessId, serviceId, startTime, staffId);
+        }
 
         // Uygun çalışanlar ve o günün randevuları
         List<Staff> candidates =
@@ -215,6 +263,104 @@ public class AppointmentService {
 
         return appointmentRepository.save(appointment);
     }
+
+    // -----------------------------------------------------------------
+    // O3: müşteri kuralları
+    // -----------------------------------------------------------------
+
+    // En fazla N gün sonrasına (bugün + N dahil)
+    private static void validateBookingHorizon(
+            Business business,
+            LocalDateTime startTime,
+            LocalDateTime now) {
+
+        int maxDays = business.getMaxBookingDaysAhead();
+        LocalDate lastDay = now.toLocalDate().plusDays(maxDays);
+
+        if (startTime.toLocalDate().isAfter(lastDay)) {
+            throw new IllegalArgumentException(
+                    "En fazla " + maxDays + " gün sonrasına randevu alabilirsin. "
+                            + "Lütfen " + lastDay.format(DAY_MONTH) + " veya daha önce bir gün seç.");
+        }
+    }
+
+    // Aynı anda en fazla M aktif (gelecekteki, iptal edilmemiş) randevu
+    private static void validateActiveLimit(
+            Business business,
+            List<Appointment> customerAppointments,
+            LocalDateTime now) {
+
+        int max = business.getMaxActiveAppointmentsPerCustomer();
+
+        long active = customerAppointments.stream()
+                .filter(a -> "BOOKED".equals(a.getStatus()))
+                .filter(a -> a.getStartTime().isAfter(now))
+                .count();
+
+        if (active >= max) {
+            throw new IllegalArgumentException(
+                    "Aynı anda en fazla " + max + " aktif randevun olabilir. "
+                            + "Yeni randevu almak için önce birini iptal et.");
+        }
+    }
+
+    // Aynı müşterinin iptal edilmemiş başka bir randevusuyla çakışma
+    // (çalışan farklı olsa bile). Veritabanında da aynı kural var (V21).
+    private static void validateCustomerOverlap(
+            List<Appointment> customerAppointments,
+            LocalDateTime startTime,
+            LocalDateTime endTime,
+            UUID ignoreId,
+            boolean byCustomer) {
+
+        boolean overlaps = customerAppointments.stream()
+                .filter(a -> !"CANCELLED".equals(a.getStatus()))
+                .filter(a -> ignoreId == null || !a.getId().equals(ignoreId))
+                .anyMatch(a -> startTime.isBefore(a.getEndTime())
+                        && endTime.isAfter(a.getStartTime()));
+
+        if (overlaps) {
+            throw new IllegalArgumentException(byCustomer
+                    ? "Bu saatte zaten bir randevun var. Lütfen başka bir saat seç."
+                    : "Bu müşterinin bu saatte zaten bir randevusu var.");
+        }
+    }
+
+    // Gönderilen saat, müşteri sayfasının gösterdiği listede ALINABİLİR olmalı
+    private void validateFreeSlot(
+            UUID businessId,
+            UUID serviceId,
+            LocalDateTime startTime,
+            UUID staffId) {
+
+        String status = getDaySchedule(businessId, serviceId, startTime.toLocalDate(), staffId)
+                .stream()
+                .filter(slot -> slot.time().equals(startTime))
+                .map(SlotStatus::status)
+                .findFirst()
+                .orElse(null);
+
+        if (status == null) {
+            throw new IllegalArgumentException(
+                    "Seçtiğin saat randevu için uygun bir başlangıç saati değil. "
+                            + "Lütfen listeden bir saat seç.");
+        }
+
+        switch (status) {
+            case "AVAILABLE" -> { }
+            case "BUSY" -> throw new IllegalArgumentException(staffId != null
+                    ? "Seçtiğin çalışan bu saatte dolu. Lütfen başka bir saat seç."
+                    : "Bu saat dolu. Lütfen başka bir saat seç.");
+            case "CLOSED" -> throw new IllegalArgumentException(
+                    "Bu saat randevuya kapalı. Lütfen başka bir saat seç.");
+            default -> throw new IllegalArgumentException(
+                    "Randevu başlangıç zamanı gelecekte olmalıdır.");
+        }
+    }
+
+    private static final java.time.format.DateTimeFormatter DAY_MONTH =
+            java.time.format.DateTimeFormatter.ofPattern(
+                    "d MMMM", java.util.Locale.forLanguageTag("tr-TR"));
 
     // ÇALIŞMA SAATLERİNİ KONTROL ETME
     private void validateWorkingHours(
@@ -441,6 +587,18 @@ private void validateTimeOff(
 
         validateWorkingHours(businessId, newStartTime, newEndTime);
         validateTimeOff(businessId, newStartTime, newEndTime);
+
+        // Aynı müşterinin başka randevusuyla çakışmasın (O3; eski, müşteri
+        // kaydına bağlı olmayan randevularda müşteri bilinmediği için atlanır)
+        if (appointment.getCustomer() != null) {
+            validateCustomerOverlap(
+                    appointmentRepository.findByBusiness_IdAndCustomer_IdOrderByStartAtDesc(
+                            businessId, appointment.getCustomer().getId()),
+                    newStartTime,
+                    newEndTime,
+                    appointmentId,
+                    false);
+        }
 
         // Randevu aynı çalışanda kalır; çakışma yalnızca onun takviminde aranır
         List<Appointment> dayAppointments = appointmentRepository
@@ -680,6 +838,12 @@ return slots;
 
         ZoneId zone = business.getZoneId();
         LocalDateTime now = businessClock.now(zone);
+
+        // İleri tarih sınırının ötesi: müşteri sayfası günü kapalı gösterir (O3)
+        if (date.isAfter(now.toLocalDate().plusDays(business.getMaxBookingDaysAhead()))) {
+            return List.of();
+        }
+
         LocalDateTime opening = date.atTime(hours.getOpenTime());
         LocalDateTime closing = date.atTime(hours.getCloseTime());
 

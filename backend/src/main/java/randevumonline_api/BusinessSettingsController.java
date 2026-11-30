@@ -42,7 +42,8 @@ public class BusinessSettingsController {
                 business.getAddress(),
                 business.getMapUrl(),
                 business.getInstagram(),
-                business.getCustomerCancelMinHours());
+                business.getCustomerCancelMinHours(),
+                business.getMaxBookingDaysAhead());
     }
 
     // İŞLETME PANELİ: ayarları getir
@@ -124,7 +125,9 @@ public class BusinessSettingsController {
                 business.getAddress(),
                 business.getMapUrl(),
                 business.getInstagram(),
-                business.getCustomerCancelMinHours());
+                business.getCustomerCancelMinHours(),
+                business.getMaxBookingDaysAhead(),
+                business.getMaxActiveAppointmentsPerCustomer());
     }
 
     public record ProfileResponse(
@@ -134,7 +137,9 @@ public class BusinessSettingsController {
             String address,
             String mapUrl,
             String instagram,
-            int customerCancelMinHours
+            int customerCancelMinHours,
+            // Müşteri sayfası tarih seçiminde bu kadar gün ileriyi göstermeli
+            int maxBookingDaysAhead
     ) {}
 
     public record SettingsResponse(
@@ -145,6 +150,8 @@ public class BusinessSettingsController {
             String address,
             String mapUrl,
             String instagram,
-            int customerCancelMinHours
+            int customerCancelMinHours,
+            int maxBookingDaysAhead,
+            int maxActiveAppointmentsPerCustomer
     ) {}
 }
