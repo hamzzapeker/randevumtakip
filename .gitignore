@@ -26,3 +26,14 @@ logs/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Video çalışması: geçici loglar ve ara dosyalar
+video/.tmp/
+
+# Video çıktıları ve ses kayıtları
+*.mp4
+*.webm
+*.wav
+video/cikti/
+video/ses/*
+!video/ses/BENIOKU.md

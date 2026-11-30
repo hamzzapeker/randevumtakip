@@ -1,0 +1,14 @@
+{
+  "name": "randevumtakip-video",
+  "private": true,
+  "description": "İşletme sahipleri için kullanım videosu: kayıt (Playwright) ve montaj (ffmpeg) betikleri",
+  "type": "module",
+  "scripts": {
+    "kayit": "node kayit/tum-sahneler.mjs",
+    "montaj": "node montaj/montaj.mjs",
+    "demo-sifirla": "node araclar/demo-sifirla.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}
