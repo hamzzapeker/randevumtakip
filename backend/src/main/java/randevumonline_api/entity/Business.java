@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.UUID;
 
 import jakarta.persistence.PrePersist;
@@ -114,6 +115,22 @@ public class Business {
     public void setTimezone(String timezone) {
         this.timezone = timezone;
     }
+
+    // Randevu saatleri bu saat dilimine göre yorumlanır (K3).
+    // Değer boş ya da geçersizse varsayılan: Europe/Istanbul.
+    public ZoneId getZoneId() {
+        if (timezone == null || timezone.isBlank()) {
+            return DEFAULT_ZONE;
+        }
+
+        try {
+            return ZoneId.of(timezone.trim());
+        } catch (java.time.DateTimeException invalid) {
+            return DEFAULT_ZONE;
+        }
+    }
+
+    public static final ZoneId DEFAULT_ZONE = ZoneId.of("Europe/Istanbul");
 
     public String getStatus() {
         return status;

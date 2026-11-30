@@ -23,14 +23,17 @@ public class CustomerAppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final BusinessRepository businessRepository;
     private final ApplicationEventPublisher events;
+    private final BusinessClock businessClock;
 
     public CustomerAppointmentService(
             AppointmentRepository appointmentRepository,
             BusinessRepository businessRepository,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            BusinessClock businessClock) {
         this.appointmentRepository = appointmentRepository;
         this.businessRepository = businessRepository;
         this.events = events;
+        this.businessClock = businessClock;
     }
 
     public record CustomerAppointmentView(
@@ -61,11 +64,11 @@ public class CustomerAppointmentService {
             UUID businessId,
             UUID customerId) {
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = businessClock.now(businessClock.zoneOf(businessId));
         int cancelMinHours = getCancelMinHours(businessId);
 
         return appointmentRepository
-                .findByBusiness_IdAndCustomer_IdOrderByStartTimeDesc(
+                .findByBusiness_IdAndCustomer_IdOrderByStartAtDesc(
                         businessId, customerId)
                 .stream()
                 .map(appointment -> toView(appointment, now, cancelMinHours))
@@ -91,7 +94,7 @@ public class CustomerAppointmentService {
                     "Bu randevu artık iptal edilemez.");
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = businessClock.now(appointment.getBusiness().getZoneId());
         int cancelMinHours = getCancelMinHours(businessId);
 
         if (!appointment.getStartTime().isAfter(now)) {

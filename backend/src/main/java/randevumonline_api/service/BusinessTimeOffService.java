@@ -24,15 +24,18 @@ public class BusinessTimeOffService {
     private final BusinessTimeOffRepository timeOffRepository;
     private final BusinessRepository businessRepository;
     private final AppointmentRepository appointmentRepository;
+    private final BusinessClock businessClock;
 
     public BusinessTimeOffService(
             BusinessTimeOffRepository timeOffRepository,
             BusinessRepository businessRepository,
-            AppointmentRepository appointmentRepository) {
+            AppointmentRepository appointmentRepository,
+            BusinessClock businessClock) {
 
         this.timeOffRepository = timeOffRepository;
         this.businessRepository = businessRepository;
         this.appointmentRepository = appointmentRepository;
+        this.businessClock = businessClock;
     }
 
     // KAPALI ZAMANLARI LİSTELEME
@@ -44,11 +47,13 @@ public class BusinessTimeOffService {
                     "İşletme bulunamadı.");
         }
 
+        LocalDate today = businessClock.today(businessClock.zoneOf(businessId));
+
         return timeOffRepository
                 .findByBusiness_IdAndDateBetweenOrderByDateAscStartTimeAsc(
                         businessId,
-                        LocalDate.now(),
-                        LocalDate.now().plusYears(2));
+                        today,
+                        today.plusYears(2));
     }
 
     // YENİ KAPALI ZAMAN EKLEME
@@ -129,10 +134,11 @@ public class BusinessTimeOffService {
             );
         }
 
-        // MEVCUT RANDEVULARLA ÇAKIŞMA KONTROLÜ
+        // MEVCUT RANDEVULARLA ÇAKIŞMA KONTROLÜ (yalnızca o gün başlayanlar
+        // çakışabilir; randevular aynı gün içinde biter)
         List<Appointment> appointments =
-                appointmentRepository
-                        .findByBusiness_IdOrderByStartTimeAsc(businessId);
+                appointmentRepository.findForDay(
+                        businessId, date, business.getZoneId());
 
         boolean appointmentConflict = appointments.stream()
                 .anyMatch(appointment ->

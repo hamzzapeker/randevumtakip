@@ -12,6 +12,7 @@ import randevumonline_api.repository.StaffWorkingHoursRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,17 +26,20 @@ public class StaffScheduleService {
     private final StaffWorkingHoursRepository hoursRepository;
     private final StaffTimeOffRepository timeOffRepository;
     private final AppointmentRepository appointmentRepository;
+    private final BusinessClock businessClock;
 
     public StaffScheduleService(
             StaffRepository staffRepository,
             StaffWorkingHoursRepository hoursRepository,
             StaffTimeOffRepository timeOffRepository,
-            AppointmentRepository appointmentRepository) {
+            AppointmentRepository appointmentRepository,
+            BusinessClock businessClock) {
 
         this.staffRepository = staffRepository;
         this.hoursRepository = hoursRepository;
         this.timeOffRepository = timeOffRepository;
         this.appointmentRepository = appointmentRepository;
+        this.businessClock = businessClock;
     }
 
     // mode: BUSINESS (işletme saatleri), CUSTOM (özel saat), OFF (çalışmıyor)
@@ -110,7 +114,8 @@ public class StaffScheduleService {
 
         List<TimeOffView> timeOffs = timeOffRepository
                 .findByBusinessIdAndStaffIdAndDateGreaterThanEqualOrderByDateAscStartTimeAsc(
-                        businessId, staffId, LocalDate.now())
+                        businessId, staffId,
+                        businessClock.today(businessClock.zoneOf(businessId)))
                 .stream()
                 .map(StaffScheduleService::toView)
                 .toList();
@@ -194,7 +199,9 @@ public class StaffScheduleService {
             throw new IllegalArgumentException("İzin tarihi zorunludur.");
         }
 
-        if (input.date().isBefore(LocalDate.now())) {
+        ZoneId zone = businessClock.zoneOf(businessId);
+
+        if (input.date().isBefore(businessClock.today(zone))) {
             throw new IllegalArgumentException(
                     "Geçmiş bir tarihe izin eklenemez.");
         }
@@ -235,10 +242,7 @@ public class StaffScheduleService {
                 : input.date().atTime(input.endTime());
 
         int conflicts = (int) appointmentRepository
-                .findByBusiness_IdAndStartTimeBetweenOrderByStartTimeAsc(
-                        businessId,
-                        input.date().atStartOfDay(),
-                        input.date().plusDays(1).atStartOfDay())
+                .findForDay(businessId, input.date(), zone)
                 .stream()
                 .filter(a -> !"CANCELLED".equals(a.getStatus()))
                 .filter(a -> a.getStaff().getId().equals(staffId))

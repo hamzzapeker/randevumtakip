@@ -28,6 +28,7 @@ import randevumonline_api.repository.BusinessTimeOffRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
@@ -48,6 +49,7 @@ public class AppointmentService {
     private final StaffWorkingHoursRepository staffHoursRepository;
     private final StaffTimeOffRepository staffTimeOffRepository;
     private final ApplicationEventPublisher events;
+    private final BusinessClock businessClock;
 
     public AppointmentService(
         AppointmentRepository appointmentRepository,
@@ -59,7 +61,8 @@ public class AppointmentService {
         StaffRepository staffRepository,
         StaffWorkingHoursRepository staffHoursRepository,
         StaffTimeOffRepository staffTimeOffRepository,
-        ApplicationEventPublisher events) {
+        ApplicationEventPublisher events,
+        BusinessClock businessClock) {
 
     this.appointmentRepository = appointmentRepository;
     this.businessRepository = businessRepository;
@@ -71,6 +74,7 @@ public class AppointmentService {
     this.staffHoursRepository = staffHoursRepository;
     this.staffTimeOffRepository = staffTimeOffRepository;
     this.events = events;
+    this.businessClock = businessClock;
 }
     // Randevu yalnızca telefonu doğrulanmış müşteri adına oluşturulur.
     // Ad ve telefon istekten değil, müşteri kaydından alınır.
@@ -113,14 +117,17 @@ public class AppointmentService {
                     "Randevu başlangıç zamanı zorunludur.");
         }
 
-        if (!startTime.isAfter(LocalDateTime.now())) {
-            throw new IllegalArgumentException(
-                    "Randevu başlangıç zamanı gelecekte olmalıdır.");
-        }
-
         Business business = businessRepository.findById(businessId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "İşletme bulunamadı."));
+
+        // "Şu an" işletmenin saatiyle (sunucunun saat dilimi önemsiz)
+        ZoneId zone = business.getZoneId();
+
+        if (!startTime.isAfter(businessClock.now(zone))) {
+            throw new IllegalArgumentException(
+                    "Randevu başlangıç zamanı gelecekte olmalıdır.");
+        }
 
         if (!"ACTIVE".equals(business.getStatus())) {
             throw new IllegalArgumentException(
@@ -160,10 +167,7 @@ public class AppointmentService {
                 candidateStaff(businessId, serviceId, staffId);
 
         List<Appointment> dayAppointments = appointmentRepository
-                .findByBusiness_IdAndStartTimeBetweenOrderByStartTimeAsc(
-                        businessId,
-                        startTime.toLocalDate().atStartOfDay(),
-                        startTime.toLocalDate().plusDays(1).atStartOfDay());
+                .findForDay(businessId, startTime.toLocalDate(), zone);
 
         StaffDay staffDay =
                 loadStaffDay(businessId, startTime.toLocalDate());
@@ -304,7 +308,7 @@ private void validateTimeOff(
         }
 
         return appointmentRepository
-                .findByBusiness_IdOrderByStartTimeAsc(businessId);
+                .findByBusiness_IdOrderByStartAtAsc(businessId);
     }
 
     // DURUMA GÖRE RANDEVULARI LİSTELEME
@@ -334,7 +338,7 @@ private void validateTimeOff(
         }
 
         return appointmentRepository
-                .findByBusiness_IdAndStatusOrderByStartTimeAsc(
+                .findByBusiness_IdAndStatusOrderByStartAtAsc(
                         businessId,
                         normalizedStatus);
     }
@@ -356,14 +360,8 @@ private void validateTimeOff(
                     "Randevu tarihi zorunludur.");
         }
 
-        LocalDateTime start = date.atStartOfDay();
-        LocalDateTime end = date.plusDays(1).atStartOfDay();
-
-        return appointmentRepository
-                .findByBusiness_IdAndStartTimeBetweenOrderByStartTimeAsc(
-                        businessId,
-                        start,
-                        end);
+        return appointmentRepository.findForDay(
+                businessId, date, businessClock.zoneOf(businessId));
     }
 
     // RANDEVU İPTAL ETME
@@ -413,16 +411,18 @@ private void validateTimeOff(
                     "Yeni randevu zamanı zorunludur.");
         }
 
-        if (!newStartTime.isAfter(LocalDateTime.now())) {
-            throw new IllegalArgumentException(
-                    "Yeni randevu zamanı gelecekte olmalıdır.");
-        }
-
         Appointment appointment = appointmentRepository
                 .findById(appointmentId)
                 .filter(a -> a.getBusiness().getId().equals(businessId))
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Bu işletmede randevu bulunamadı."));
+
+        ZoneId zone = appointment.getBusiness().getZoneId();
+
+        if (!newStartTime.isAfter(businessClock.now(zone))) {
+            throw new IllegalArgumentException(
+                    "Yeni randevu zamanı gelecekte olmalıdır.");
+        }
 
         if ("CANCELLED".equals(appointment.getStatus())) {
             throw new IllegalArgumentException(
@@ -444,10 +444,7 @@ private void validateTimeOff(
 
         // Randevu aynı çalışanda kalır; çakışma yalnızca onun takviminde aranır
         List<Appointment> dayAppointments = appointmentRepository
-                .findByBusiness_IdAndStartTimeBetweenOrderByStartTimeAsc(
-                        businessId,
-                        newStartTime.toLocalDate().atStartOfDay(),
-                        newStartTime.toLocalDate().plusDays(1).atStartOfDay());
+                .findForDay(businessId, newStartTime.toLocalDate(), zone);
 
         if (!isStaffWorking(
                 loadStaffDay(businessId, newStartTime.toLocalDate()),
@@ -547,17 +544,14 @@ private void validateTimeOff(
                     "İşletmenin çalışma saatleri eksik tanımlanmış.");
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        ZoneId zone = business.getZoneId();
+        LocalDateTime now = businessClock.now(zone);
         LocalDateTime opening = date.atTime(openTime);
         LocalDateTime closing = date.atTime(closeTime);
 
-        
+
 List<Appointment> existingAppointments =
-        appointmentRepository
-                .findByBusiness_IdAndStartTimeBetweenOrderByStartTimeAsc(
-                        businessId,
-                        date.atStartOfDay(),
-                        date.plusDays(1).atStartOfDay());
+        appointmentRepository.findForDay(businessId, date, zone);
 
 // Bu hizmeti verebilecek çalışanlar ve o günkü özel saat / izinleri
 List<Staff> candidates = candidateStaff(businessId, serviceId, staffId);
@@ -684,15 +678,13 @@ return slots;
             return List.of();
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        ZoneId zone = business.getZoneId();
+        LocalDateTime now = businessClock.now(zone);
         LocalDateTime opening = date.atTime(hours.getOpenTime());
         LocalDateTime closing = date.atTime(hours.getCloseTime());
 
-        List<Appointment> existingAppointments = appointmentRepository
-                .findByBusiness_IdAndStartTimeBetweenOrderByStartTimeAsc(
-                        businessId,
-                        date.atStartOfDay(),
-                        date.plusDays(1).atStartOfDay());
+        List<Appointment> existingAppointments =
+                appointmentRepository.findForDay(businessId, date, zone);
 
         List<Staff> candidates = candidateStaff(businessId, serviceId, staffId);
         StaffDay staffDay = loadStaffDay(businessId, date);

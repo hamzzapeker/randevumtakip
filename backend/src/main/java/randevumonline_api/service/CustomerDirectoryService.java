@@ -26,13 +26,16 @@ public class CustomerDirectoryService {
 
     private final CustomerRepository customerRepository;
     private final AppointmentRepository appointmentRepository;
+    private final BusinessClock businessClock;
 
     public CustomerDirectoryService(
             CustomerRepository customerRepository,
-            AppointmentRepository appointmentRepository) {
+            AppointmentRepository appointmentRepository,
+            BusinessClock businessClock) {
 
         this.customerRepository = customerRepository;
         this.appointmentRepository = appointmentRepository;
+        this.businessClock = businessClock;
     }
 
     public record CustomerSummary(
@@ -69,13 +72,13 @@ public class CustomerDirectoryService {
     // Müşteri listesi; q varsa ada veya telefona göre süzer
     @Transactional(readOnly = true)
     public List<CustomerSummary> list(UUID businessId, String q) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = businessClock.now(businessClock.zoneOf(businessId));
 
         // Randevuları müşteriye göre grupla (tek sorgu)
         Map<UUID, List<Appointment>> byCustomer = new HashMap<>();
 
         for (Appointment appointment : appointmentRepository
-                .findByBusiness_IdOrderByStartTimeAsc(businessId)) {
+                .findByBusiness_IdOrderByStartAtAsc(businessId)) {
 
             if (appointment.getCustomer() != null) {
                 byCustomer
@@ -103,10 +106,10 @@ public class CustomerDirectoryService {
     @Transactional(readOnly = true)
     public CustomerDetail detail(UUID businessId, UUID customerId) {
         Customer customer = requireCustomer(businessId, customerId);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = businessClock.now(businessClock.zoneOf(businessId));
 
         List<Appointment> appointments = appointmentRepository
-                .findByBusiness_IdAndCustomer_IdOrderByStartTimeDesc(
+                .findByBusiness_IdAndCustomer_IdOrderByStartAtDesc(
                         businessId, customerId);
 
         BigDecimal totalSpent = appointments.stream()

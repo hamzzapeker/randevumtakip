@@ -10,8 +10,8 @@ tablosu ve ilgili migration bölümü aynı commit'te güncellenir.
 |---|---|
 | Canlıya en son yüklenen commit | **Bilinmiyor**: repo 30.11.2026'da git'e alındı, öncesinin kaydı yok |
 | Canlıdaki son migration | **Bilinmiyor**: çıkıştan önce aşağıdaki sorguyla bak |
-| Repodaki son migration | `V19__customer_push.sql` |
-| Canlıya bekleyen commit'ler | `bb29390` (K1), `ecee489` (K2), `614605d` (401/403), ve sonrası |
+| Repodaki son migration | `V20__appointment_timestamptz.sql` |
+| Canlıya bekleyen commit'ler | `bb29390` (K1), `ecee489` (K2), `614605d` (401/403), K3 (V20), ve sonrası |
 
 ```sql
 -- Canlıda hangi migration'lar çalışmış?
@@ -104,8 +104,8 @@ Flyway migration'ları kendiliğinden geri alınmaz. Sorun çıkarsa:
 | Sürüm | Dosya | Ne yapar | Veriyi değiştirir mi? | Durum |
 |---|---|---|---|---|
 | V1–V19 | mevcut | Çekirdek şema … müşteri push | — | Repoda var; canlıdaki son sürüm bilinmiyor |
-| V20 | *(henüz yok)* | K3: `appointment` zamanlarını `timestamptz`'e çevirme | Evet (dönüşüm) | **Planlandı, onay bekliyor** |
-| V21 | *(henüz yok)* | O3: aynı müşteri için çakışma kuralı + işletme ayarları | Evet (çakışan geçmiş kayıtlar iptal) | **Planlandı, onay bekliyor** |
+| V20 | `V20__appointment_timestamptz.sql` | K3: `appointment` zamanlarını `timestamptz`'e çevirme | Evet (dönüşüm) | Repoda; yerelde 30.11.2026'da uygulandı (0,55 sn, 35 randevu) |
+| V21 | *(henüz yok)* | O3: aynı müşteri için çakışma kuralı + işletme ayarları | Evet (çakışan geçmiş kayıtlar iptal) | **Planlandı, onaylandı** |
 
 Her migration için aşağıdaki şablon doldurulur:
 
@@ -119,13 +119,27 @@ Her migration için aşağıdaki şablon doldurulur:
 - Geri dönüş:
 ```
 
-### V20 — K3 saat dilimi (planlandı)
+### V20__appointment_timestamptz.sql — K3 saat dilimi
 - **Ne yapar:** `appointment.start_time`, `end_time`, `reminder_sent_for`, `created_at`
   sütunlarını `timestamp`'ten `timestamptz`'e çevirir; `ex_appointment_no_overlap`
-  kısıtını `tstzrange` ile yeniden kurar.
+  kısıtını `tstzrange` ile yeniden kurar. Dönüşüm için `pg_temp` içinde geçici bir
+  fonksiyon kullanır ve sonunda siler (veritabanında iz kalmaz).
 - **Veri etkisi:** `start_time`/`end_time`/`reminder_sent_for` her randevunun
   işletmesinin `business.timezone` değeriyle zaman anına çevrilir (ekranda görünen saat
-  değişmez). `created_at` veritabanının `TimeZone` ayarıyla çevrilir.
+  değişmez: İstanbul 10:30 → `07:30 UTC` saklanır, yine 10:30 gösterilir).
+  `created_at` veritabanının `TimeZone` ayarıyla çevrilir. Kayıt silinmez.
+- **Kod tarafı (aynı sürüm):** tek `Clock` bean'i (`TimeConfig`), `BusinessClock`
+  (işletmenin saatiyle şu an/bugün), `Appointment` içinde `Instant startAt/endAt`.
+  API'nin döndürdüğü saat biçimi değişmedi (işletme saatiyle, ofsetsiz); frontend
+  değişikliği yok. **JVM'in saat dilimi artık sonucu etkilemez.**
+- **Çalışma süresi / kilit:** Yerelde 35 randevuda 0,55 sn. Tablo yeniden yazılır
+  (`ACCESS EXCLUSIVE` kilit); randevu sayısıyla doğru orantılı.
+- **Çıkış sonrası kontrol:**
+  ```sql
+  SELECT data_type FROM information_schema.columns
+  WHERE table_name = 'appointment' AND column_name = 'start_time';  -- timestamp with time zone
+  ```
+  Bilinen bir randevunun panelde/müşteri sayfasında aynı saatte göründüğünü kontrol et.
 - **Çıkış öncesi sorgu:**
   ```sql
   SELECT timezone, count(*) FROM business GROUP BY timezone;

@@ -11,6 +11,7 @@ import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.Clock;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -34,13 +35,20 @@ public class PlatformBillingService {
             Set.of("TRANSFER", "CARD", "CASH", "OTHER");
 
     private final JdbcTemplate jdbcTemplate;
+    private final Clock clock;
 
     // Ödeme günü geçtikten kaç gün sonra randevu sayfası kapansın
     @Value("${app.billing.grace-days:7}")
     private int graceDays;
 
-    public PlatformBillingService(JdbcTemplate jdbcTemplate) {
+    public PlatformBillingService(JdbcTemplate jdbcTemplate, Clock clock) {
         this.jdbcTemplate = jdbcTemplate;
+        this.clock = clock;
+    }
+
+    // Abonelik günleri platformun saatiyle (Europe/Istanbul) sayılır
+    private LocalDate today() {
+        return LocalDate.ofInstant(clock.instant(), ZONE);
     }
 
     // -----------------------------------------------------------------
@@ -90,7 +98,7 @@ public class PlatformBillingService {
     // -----------------------------------------------------------------
     @Transactional(readOnly = true)
     public List<BusinessBillingRow> overview() {
-        LocalDate today = LocalDate.now(ZONE);
+        LocalDate today = today();
 
         return jdbcTemplate.query(
                 "SELECT id, name, slug, status, monthly_fee, paid_until, "
@@ -122,7 +130,7 @@ public class PlatformBillingService {
     // -----------------------------------------------------------------
     @Transactional(readOnly = true)
     public BusinessBilling businessBilling(UUID businessId) {
-        LocalDate today = LocalDate.now(ZONE);
+        LocalDate today = today();
 
         List<BusinessBilling> rows = jdbcTemplate.query(
                 "SELECT monthly_fee, paid_until, suspended_reason "
@@ -156,7 +164,7 @@ public class PlatformBillingService {
     @Transactional
     public int suspendOverdue() {
         LocalDate lastAllowedPaidUntil =
-                LocalDate.now(ZONE).minusDays(graceDays + 1L);
+                today().minusDays(graceDays + 1L);
 
         return jdbcTemplate.update(
                 "UPDATE business "
@@ -237,7 +245,7 @@ public class PlatformBillingService {
                     "Ay sayısı 1 ile 24 arasında olmalı.");
         }
 
-        LocalDate today = LocalDate.now(ZONE);
+        LocalDate today = today();
 
         if (paidOn == null) {
             throw new IllegalArgumentException("Ödeme tarihi zorunludur.");

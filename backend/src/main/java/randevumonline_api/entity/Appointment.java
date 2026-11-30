@@ -2,7 +2,9 @@
 package randevumonline_api.entity;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Entity
@@ -46,11 +48,13 @@ public class Appointment {
             foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     private Staff staff;
 
+    // Randevunun zaman anı (veritabanında timestamptz, V20).
+    // İşletmenin duvar saatiyle görmek/vermek için getStartTime/setStartTime.
     @Column(name = "start_time", nullable = false)
-    private LocalDateTime startTime;
+    private Instant startAt;
 
     @Column(name = "end_time", nullable = false)
-    private LocalDateTime endTime;
+    private Instant endAt;
 
     @Column(nullable = false, length = 20)
     private String status = "BOOKED";
@@ -97,20 +101,49 @@ public class Appointment {
         this.customerPhone = customerPhone;
     }
 
+    public Instant getStartAt() {
+        return startAt;
+    }
+
+    public void setStartAt(Instant startAt) {
+        this.startAt = startAt;
+    }
+
+    public Instant getEndAt() {
+        return endAt;
+    }
+
+    public void setEndAt(Instant endAt) {
+        this.endAt = endAt;
+    }
+
+    // --- İşletmenin duvar saatiyle (business.timezone) ---
+    // API, SMS metinleri ve iş kuralları bu saatle çalışır. İşletme
+    // atanmadan saat verilemez, çünkü hangi saat dilimi olduğu bilinmez.
+
     public LocalDateTime getStartTime() {
-        return startTime;
+        return startAt == null ? null : LocalDateTime.ofInstant(startAt, zone());
     }
 
     public void setStartTime(LocalDateTime startTime) {
-        this.startTime = startTime;
+        this.startAt = startTime == null ? null : startTime.atZone(zone()).toInstant();
     }
 
     public LocalDateTime getEndTime() {
-        return endTime;
+        return endAt == null ? null : LocalDateTime.ofInstant(endAt, zone());
     }
 
     public void setEndTime(LocalDateTime endTime) {
-        this.endTime = endTime;
+        this.endAt = endTime == null ? null : endTime.atZone(zone()).toInstant();
+    }
+
+    private ZoneId zone() {
+        if (business == null) {
+            throw new IllegalStateException(
+                    "Randevunun işletmesi belirlenmeden saat çevrilemez.");
+        }
+
+        return business.getZoneId();
     }
 
     public String getStatus() {

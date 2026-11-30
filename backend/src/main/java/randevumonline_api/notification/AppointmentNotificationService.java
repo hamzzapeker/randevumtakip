@@ -8,6 +8,7 @@ import randevumonline_api.entity.Business;
 import randevumonline_api.push.PushService;
 import randevumonline_api.repository.AppointmentRepository;
 import randevumonline_api.repository.StaffRepository;
+import randevumonline_api.service.BusinessClock;
 import randevumonline_api.sms.SmsService;
 
 import java.time.LocalDate;
@@ -31,6 +32,7 @@ public class AppointmentNotificationService {
     private final StaffRepository staffRepository;
     private final SmsService smsService;
     private final PushService pushService;
+    private final BusinessClock businessClock;
 
     // Müşteri sayfası bağlantısı için (canlıda alan adı olacak)
     @Value("${app.public-base-url:http://localhost:5173}")
@@ -40,12 +42,14 @@ public class AppointmentNotificationService {
             AppointmentRepository appointmentRepository,
             StaffRepository staffRepository,
             SmsService smsService,
-            PushService pushService) {
+            PushService pushService,
+            BusinessClock businessClock) {
 
         this.appointmentRepository = appointmentRepository;
         this.staffRepository = staffRepository;
         this.smsService = smsService;
         this.pushService = pushService;
+        this.businessClock = businessClock;
     }
 
     @Transactional(readOnly = true)
@@ -167,7 +171,7 @@ public class AppointmentNotificationService {
 
         // Önce ücretsiz bildirim; ulaşmazsa ve işletme SMS'i açtıysa SMS
         boolean pushed = pushToCustomer(appointment, "Randevunu unutma",
-                business.getName() + ": " + relativeWhen(appointment.getStartTime()) + " "
+                business.getName() + ": " + relativeWhen(appointment) + " "
                         + appointment.getService().getName()
                         + staffSuffix(appointment) + "." + address);
 
@@ -177,7 +181,7 @@ public class AppointmentNotificationService {
 
         sendToCustomer(appointment, "REMINDER",
                 business.getName() + " hatirlatma: "
-                        + relativeWhen(appointment.getStartTime()) + " "
+                        + relativeWhen(appointment) + " "
                         + appointment.getService().getName()
                         + staffSuffix(appointment)
                         + " randevunuz var." + address
@@ -276,8 +280,10 @@ public class AppointmentNotificationService {
     }
 
     // "bugun 14:00", "yarin 14:00" ya da "20 Kasım Perşembe 14:00"
-    private static String relativeWhen(LocalDateTime time) {
-        LocalDate today = LocalDate.now();
+    // "Bugün" işletmenin saatiyle hesaplanır.
+    private String relativeWhen(Appointment appointment) {
+        LocalDateTime time = appointment.getStartTime();
+        LocalDate today = businessClock.today(appointment.getBusiness().getZoneId());
 
         if (time.toLocalDate().equals(today)) {
             return "bugun " + TIME.format(time);

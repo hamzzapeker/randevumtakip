@@ -6,8 +6,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.sql.Timestamp;
-import java.time.LocalDateTime;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,20 +28,24 @@ public class ReminderJob {
 
     private final JdbcTemplate jdbc;
     private final AppointmentNotificationService notificationService;
+    private final Clock clock;
 
     public ReminderJob(
             JdbcTemplate jdbc,
-            AppointmentNotificationService notificationService) {
+            AppointmentNotificationService notificationService,
+            Clock clock) {
 
         this.jdbc = jdbc;
         this.notificationService = notificationService;
+        this.clock = clock;
     }
 
     private record Due(UUID id, boolean bookedInsideWindow) {}
 
     @Scheduled(initialDelay = 30_000, fixedDelay = 60_000)
     public void run() {
-        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        // Zaman anı (timestamptz ile karşılaştırılır; sunucunun saat dilimi önemsiz)
+        OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
 
         List<Due> due = jdbc.query(
                 "SELECT a.id, "
@@ -57,7 +62,7 @@ public class ReminderJob {
                         + "                  WHERE s.business_id = a.business_id "
                         + "                    AND s.customer_id = a.customer_id)) "
                         + "  AND a.start_time > ? "
-                        + "  AND a.start_time <= CAST(? AS timestamp) "
+                        + "  AND a.start_time <= CAST(? AS timestamptz) "
                         + "      + make_interval(hours => b.reminder_hours_before) "
                         + "  AND (a.reminder_sent_for IS NULL "
                         + "       OR a.reminder_sent_for <> a.start_time) "
