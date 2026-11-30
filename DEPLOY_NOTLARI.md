@@ -49,8 +49,9 @@ Spring, `app.x.y` ayarlarını `APP_X_Y` ortam değişkeninden de okur.
 | Değişken | Canlı değeri | Not |
 |---|---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | canlı veritabanı | Zorunlu |
-| `JPA_DDL_AUTO` | **`none`** | Varsayılan `update`; canlıda şemayı yalnızca Flyway değiştirmeli |
-| `JPA_SHOW_SQL` | **`false`** | Varsayılan `true`; SQL loglarına müşteri verisi düşer |
+| `JPA_DDL_AUTO` | **verme** (varsayılan `validate`) | O1'den beri varsayılan `validate`: Hibernate şemaya dokunmaz, uyumsuzlukta uygulama açılmaz. **Asla `update` verme** |
+| `JPA_SHOW_SQL` | **verme** (varsayılan `false`) | O1'den beri varsayılan kapalı; açılırsa SQL loglarına müşteri verisi düşer |
+| `SPRING_PROFILES_ACTIVE` | **verme / `dev` OLMAMALI** | `dev` profili yalnızca yerel geliştirme içindir (SQL logları açık) |
 | `APP_PUBLIC_BASE_URL` | `https://randevumtakip.com` | SMS bağlantıları ve PWA |
 | `APP_CORS_ORIGINS` | `https://randevumtakip.com` | |
 | `APP_COOKIE_SECURE` | **`true`** | HTTPS arkasında |
@@ -61,6 +62,17 @@ Spring, `app.x.y` ayarlarını `APP_X_Y` ortam değişkeninden de okur.
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_BUSINESS_ID` | genelde boş | Tek işletmeli dönemden kalma |
 
 ## 3. Kod değişikliklerinin canlıya etkisi (migration dışı)
+
+### O1: güvenli varsayılanlar
+- `application.properties`: `ddl-auto=validate`, `show-sql=false` varsayılan. Eskiden
+  canlıda `JPA_DDL_AUTO=none` ve `JPA_SHOW_SQL=false` verilmesi gerekiyordu; artık
+  verilmezse de güvenli. Canlıda bu değişkenler önceden tanımlıysa (`none`/`false`)
+  zararı yok; `update` ya da `true` tanımlıysa **kaldır**.
+- `validate` nedeniyle: canlı şema migration'larla birebir değilse (ör. geçmişte
+  `ddl-auto=update` ile elle eklenmiş sütunlar eksik/fazla) uygulama **açılmaz**.
+  Çıkıştan önce yerelde, canlı yedeğin bir kopyasına karşı uygulamayı başlatıp dene.
+- Yerel geliştirme: `application-dev.properties` (`-Dspring-boot.run.profiles=dev`,
+  `.claude/launch.json` böyle başlatır).
 
 ### K1 + K2: güvenlik kuralları (`bb29390`, `ecee489`, `614605d`)
 - Bütün yetki kuralları `SecurityConfig`'te; listede olmayan adresler artık **reddediliyor**.

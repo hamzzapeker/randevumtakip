@@ -4,7 +4,12 @@
     {
       "name": "backend",
       "runtimeExecutable": "C:\\dev\\randevumonline\\backend\\mvnw.cmd",
-      "runtimeArgs": ["-f", "C:\\dev\\randevumonline\\backend\\pom.xml", "spring-boot:run"],
+      "runtimeArgs": [
+        "-f",
+        "C:\\dev\\randevumonline\\backend\\pom.xml",
+        "spring-boot:run",
+        "-Dspring-boot.run.profiles=dev"
+      ],
       "port": 8080
     },
     {
