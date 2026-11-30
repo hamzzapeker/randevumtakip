@@ -1,116 +1,67 @@
 # Yapılacaklar
 
+Uygulama **v1.0** etiketiyle donduruldu (30.11.2026). v1.0'a kadar yapılanlar git
+geçmişinde: `git log v1.0`. Canlıya çıkış adımları ve migration notları: `DEPLOY_NOTLARI.md`.
+
 Öncelik: 🔴 yüksek · 🟠 orta · 🟡 düşük
 
-## Güvenlik ve oturum
+---
 
-- [x] 🟠 **401/403 mesaj gerilemesi** (K2 değişikliğiyle geldi) — **yapıldı**
-  - Backend: gerekli rol yoksa 401 `UNAUTHENTICATED`, rol var ama işletme yanlışsa
-    403 `FORBIDDEN`; listede olmayan yollar girişliyken 403 kalır. Frontend
-    (`adminFetch`): 403'te anlamlı mesaj. `SecurityRulesTest` güncellendi (334 senaryo).
-  - Not: platform panelinde ortak istek fonksiyonu yok; 401'i oturum uyarısına
-    çevirmesi "İki panelin oturum çakışması" maddesiyle birlikte ele alınmalı.
-  - **Sorun:** Tarayıcıda platform yöneticisi oturumu varken işletme paneli bir istek
-    attığında backend artık 401 yerine 403 dönüyor (kullanıcı "giriş yapmış ama yetkisiz"
-    sayılıyor). Panelin ortak istek fonksiyonu yalnızca 401'de "Oturum sona erdi. Lütfen
-    yeniden giriş yap." diyor (`frontend/src/AdminAppointments.jsx:69`); 403'te yönetici
-    yalnızca "Randevular alınamadı." görüyor ve nedenini anlayamıyor.
-  - **Çözüm (backend):** `SecurityConfig` içinde gerekli rol hiç yoksa (ör. işletme
-    yöneticisi değilse) 401 `UNAUTHENTICATED`, rol var ama adresteki `{businessId}`
-    oturumdakiyle eşleşmiyorsa 403 `FORBIDDEN` dönsün. `SecurityRulesTest` buna göre
-    güncellenmeli ("platform yöneticisi işletme uçlarında" senaryoları 401 olur).
-  - **Çözüm (frontend):** 403 için de anlamlı bir mesaj göster (ör. "Bu işlem için
-    yetkin yok. Farklı bir hesapla giriş yapmış olabilirsin."), yanıttaki `code`
-    alanına göre karar ver.
+## Canlıya çıkarken yapılacaklar
 
-- [x] 🟡 **CSRF reddi "yetkin yok" olarak görünüyor** — **yapıldı**
-  - **Sorun:** Geçersiz ya da eksik CSRF tokenı, yetkisizlikle aynı 403 `FORBIDDEN`
-    koduyla dönüyor. İşletme paneli bu durumda "Farklı bir hesapla giriş yapmış
-    olabilirsin" diyor; asıl sebep sayfanın eski kalmış olması.
-  - **Çözüm:** Backend CSRF reddinde 403 `CSRF_INVALID` dönsün; panel "Sayfanın süresi
-    doldu, lütfen sayfayı yenile" göstersin.
+- [ ] 🔴 **Gerçek SMS sağlayıcısı** (analiz: O6)
+  - Şu an yalnızca `ConsoleSmsSender` var: mesajlar gönderilmez, loga yazılır. Firebase
+    kapalıysa müşteri doğrulama kodları da müşteriye ulaşmaz.
+  - Yapılacak: Netgsm / İleti Merkezi gibi bir sağlayıcı için `SmsSender` uygulaması,
+    `APP_SMS_PROVIDER` ile seçim; canlı profilde `console` seçiliyse uygulama açılmasın.
+    Gönderim hatası `sms_message` tablosuna yazılıyor, panelde görünüyor.
 
-- [ ] 🟠 **İki panelin oturum çakışması** (K2'den önce de vardı)
-  - **Sorun:** İşletme paneli ve platform paneli aynı tarayıcıda aynı `JSESSIONID`
-    çerezini paylaşıyor. İki giriş ucu da girişte eski oturumu siliyor
-    (`AdminAuthController.java:106`, `PlatformAdminAuthController.java:73`). Birine giriş
-    yapmak diğerinin oturumunu bitiriyor; diğer panel ekranda girişli görünmeye devam
-    ediyor ama veri gelmiyor. İki yönde de doğrulandı.
-  - **Çözüm:** Kısa vadede: `invalidate()` yerine `changeSessionId()` + yalnızca o
-    rolün oturum alanlarını yazmak (diğer rolün alanları korunur, oturum sabitleme
-    koruması da kalır). Panel, `admin/me` / platform kontrolünü sekmeye dönüldüğünde
-    (visibilitychange) tekrar yapıp oturum düştüyse giriş ekranına dönsün.
-    Uzun vadede: platform paneli ayrı bir alt alan adında (ör. `yonetim.` ) çalışsın,
-    çerezler zaten ayrılır.
+- [ ] 🔴 **Sunucu kurulumu ve dağıtım dosyaları**
+  - Java 21, PostgreSQL, Caddy (HTTPS, `/api` → backend, geri kalanı frontend `dist`).
+  - Dağıtım dosyaları repoda yok: Caddyfile, systemd servisi (ya da Dockerfile) ve bir
+    kurulum betiği eklenmeli; JVM saat dilimi artık önemsiz (K3).
+  - Ortam değişkenleri: `DEPLOY_NOTLARI.md` bölüm 2. `JPA_DDL_AUTO` / `JPA_SHOW_SQL`
+    verilmemeli (O1 varsayılanları güvenli), `SPRING_PROFILES_ACTIVE=dev` olmamalı,
+    `APP_COOKIE_SECURE=true`, `APP_CORS_ORIGINS`, `APP_PUBLIC_BASE_URL`.
 
-- [ ] 🟠 **`request-code` için istek sınırı (rate limit)**
-  `POST /api/businesses/{businessId}/customer-auth/request-code` herkese açık ve her
-  çağrı SMS gönderiyor (maliyet + SMS bombalama riski).
+- [ ] 🔴 **Çıkış kontrol listesini uygula** (`DEPLOY_NOTLARI.md` bölüm 1, 4, 5)
+  - Canlıdaki son migration'ı bul; V20 (timestamptz) ve V21 (müşteri çakışması)
+    öncesi sorguları çalıştır; yedek al; `validate` nedeniyle canlı şemanın
+    migration'larla uyumunu yedeğin bir kopyasında dene.
+  - Uptime izleme `/api/database-check` kullanıyorsa `/api/health`'e çevir.
+
+- [ ] 🟠 **Telefon doğrulaması (Firebase)**
+  - Backend: `FIREBASE_PROJECT_ID`. Frontend: `.env.production` içine `VITE_FIREBASE_*`
+    değerleri; Firebase konsolunda canlı alan adını yetkili alan adlarına ekle, web
+    API anahtarını alan adıyla kısıtla.
+  - Yerelde frontend Firebase'i açık, backend kapalı olduğu için müşteri girişi
+    arayüzden denenemiyor; canlıda ikisi birlikte ayarlanmalı.
+
+- [ ] 🟠 **`request-code` için istek sınırı (rate limit)** — SMS maliyeti nedeniyle
+  gerçek SMS açılmadan önce.
   - Bugün var olan: `CustomerAuthService.requestCode` içinde veritabanına dayalı
     sınırlar (aynı numaraya 60 sn'de bir, numara başına saatte 5, IP başına saatte 20).
-    Bunlar istek veritabanına ulaştıktan sonra çalışıyor ve işletme başına değil,
-    tek tek numara/IP başına sayıyor.
-  - Yapılacak: istek controller'a gelmeden önce çalışan bir sınır (ör. Bucket4j veya
-    Caddy/ters vekil seviyesinde), IP başına ve işletme başına günlük toplam SMS
-    tavanı, aşımda `429` + `Retry-After`.
-  - `verify-code` ve `firebase-login` için de IP başına deneme sınırı düşünülmeli.
-  - `SecurityConfig` içinde bu yolun yanına TODO notu düşüldü.
+  - Yapılacak: istek controller'a gelmeden önce çalışan sınır (Bucket4j ya da Caddy),
+    IP başına ve işletme başına günlük toplam SMS tavanı, aşımda `429` + `Retry-After`;
+    `verify-code` ve `firebase-login` için IP başına deneme sınırı.
 
-## Randevu mantığı
+- [ ] 🟠 **Otomatik veritabanı yedeği**
+  - Günlük `pg_dump -Fc`, en az 14 gün saklama, sunucu dışına kopya; ayda bir
+    `pg_restore` ile geri yükleme denemesi.
 
-- [x] 🟠 **Aynı müşteri aynı saatte birden fazla randevu alabiliyor** (analiz: O3) — **yapıldı (V21)**
-  - Müşteri online randevusunda: en fazla 30 gün ileri, aynı anda en fazla 3 aktif
-    randevu (ikisi de işletme ayarı), aynı müşteri çakışan saate ikinci randevu alamaz,
-    gönderilen saat gerçekten boş bir slot olmalı. Panelden elle randevuda yalnızca
-    müşteri çakışması kontrol edilir. Veritabanında `ex_appointment_customer_no_overlap`.
-  - **Sorun:** Çakışma kuralı (`ex_appointment_no_overlap`) yalnızca çalışan bazında.
-    Aynı müşteri, farklı çalışanlara aynı saate randevu alabiliyor. Geliştirme
-    veritabanında örnek var: 20 Kasım 09:30, "Hamza Pekerr" için iki aktif randevu.
-    Müşteri başına toplam aktif randevu sınırı da yok.
-  - **Çözüm:** `AppointmentService.createAppointment` içinde müşterinin o aralıkta
-    iptal edilmemiş başka randevusu var mı kontrolü; son savunma olarak veritabanında
-    `customer_id` + `tsrange` için ikinci bir EXCLUDE kuralı (customer_id NULL olan eski
-    kayıtlar hariç). İşletme ayarına bağlı "aynı anda en fazla N aktif randevu" sınırı.
-    Yönetici panelinden elle eklenen randevular için uyarı verip onayla geçilebilir.
+- [ ] 🟠 **Push bildirim anahtarları**
+  - `APP_PUSH_PUBLIC_KEY` / `APP_PUSH_PRIVATE_KEY` ortam değişkeni olarak sabitlenmeli;
+    anahtar değişirse cihaz izinleri sıfırlanır.
 
-## Performans
+- [ ] 🟠 **KVKK (öneri)**
+  - Başvuru formu ve müşteri telefon girişi kişisel veri topluyor: aydınlatma metni /
+    gizlilik sayfası ve formdaki onay metninden bu sayfaya bağlantı.
 
-- [ ] 🟡 **`by-date` ucu kullanılmıyor / sayfalama yok** (analiz: O7)
-  - **Sorun:** İşletme paneli tarih görünümü için `GET .../appointments/by-date`
-    ucunu kullanmıyor; `GET .../appointments` ile işletmenin bütün randevu geçmişini
-    tek seferde çekip tarayıcıda süzüyor. Randevu sayısı arttıkça panel yavaşlar.
-  - **Çözüm:** Backend'de tarih aralığı (`from`, `to`) ve `Pageable` destekli liste ucu;
-    frontend'de takvim/günlük görünüm yalnızca görünen aralığı, liste görünümü sayfa
-    sayfa istesin. Müşteri listesi ve platform işletme listesi için de aynısı.
-
-## Kod kalitesi
-
-- [ ] 🟡 **Unutulmuş debug logları**
-  - **Sorun:** `frontend/src/AdminAppointments.jsx:439` ve `:441` her çalışma saati
-    yüklemesinde konsola "Günler state öncesi / güncellendi" yazıyor. Backend'de de
-    `GlobalExceptionHandler` ve `PlatformAdminBootstrap` `System.out.println` kullanıyor.
-  - **Çözüm:** Frontend'deki `console.log` satırlarını sil, ESLint'e `no-console`
-    (warn/error hariç) kuralı ekle. Backend'de SLF4J logger'a geç.
-
-- [ ] 🟡 **Kullanılmayan varsayılan Spring kullanıcısı**
-  - **Sorun:** Açılışta "Using generated security password" uyarısı basılıyor.
-    Giriş formu ve basic auth kapalı olduğu için açık değil ama gereksiz.
-  - **Çözüm:** `UserDetailsServiceAutoConfiguration`'ı hariç tut.
-
-## Abonelik
-
-- [ ] 🟠 **İlk ödeme gelmeden gecikme sayılmıyor** (ör. esmia)
-  - **Sorun:** `PlatformBillingService.suspendOverdue`
-    (`backend/.../billing/PlatformBillingService.java:154-170`) yalnızca en az bir kez
-    ödeme yapmış (`paid_until IS NOT NULL`) işletmeleri askıya alıyor. Bu bilinçli bir
-    tasarım ("ücretsiz/deneme işletmeleri kapanmaz") ama sonucu: aylık ücreti tanımlı
-    olup hiç ödeme yapmayan işletme süresiz açık kalıyor ve panelde "Gecikmiş" sayılmıyor.
-    esmia'da ücret ₺1.500 tanımlı, ödeme yok, durum aktif.
-  - **Çözüm:** İşletmeye deneme bitiş tarihi (`trial_ends_on`) ekle; ücret tanımlıysa
-    ve deneme bittiyse `paid_until` yokken de bekleme süresi sonunda askıya al.
-    Platform panelinde "Deneme süresi" ve "İlk ödeme bekleniyor" durumlarını ayrı göster.
+---
 
 ## İlk müşterilerden sonra
+
+### Randevu ve iş kuralları
 
 - [ ] 🟠 **O4: Randevu durumları, Geldi/Gelmedi, değişiklik geçmişi**
   v1.0'da yapılan küçük kısım: geçmiş bir randevunun iptalinde hiçbir SMS/bildirim
@@ -144,3 +95,79 @@
     Müşteri "Randevularım"da yalnızca kimin iptal ettiğini görür, işletmenin notunu görmez.
     Eski iptaller "İptal · kayıt yok"; V21 otomatik iptali `SYSTEM`.
   - **Bildirim:** COMPLETED / NO_SHOW işaretlemesinde SMS yok.
+
+- [ ] 🟡 **Slot adımı ayarlanabilir olsun** — bugün slot adımı hizmet süresine eşit;
+  süreleri farklı hizmetler karışınca takvimde boşluk kalıyor (ör. 15 dk adım).
+
+### Güvenlik ve oturum
+
+- [ ] 🟠 **İki panelin oturum çakışması** (v1.0 öncesinden)
+  - **Sorun:** İşletme paneli ve platform paneli aynı tarayıcıda aynı `JSESSIONID`
+    çerezini paylaşıyor; iki giriş ucu da eski oturumu siliyor
+    (`AdminAuthController`, `PlatformAdminAuthController`). Birine giriş diğerinin
+    oturumunu bitiriyor. v1.0'da en azından işletme paneli bu durumda "Oturum sona erdi"
+    gösteriyor (401).
+  - **Çözüm:** `invalidate()` yerine `changeSessionId()` + yalnızca o rolün oturum
+    alanlarını yazmak; panel sekmeye dönünce oturumu yeniden kontrol etsin. Uzun vadede
+    platform paneli ayrı alt alan adında.
+  - Platform panelinde ortak istek fonksiyonu yok; 401'i oturum uyarısına çevirmesi de
+    bu maddeyle birlikte yapılmalı.
+
+- [ ] 🟡 **Platform yöneticisi pasife alınınca açık oturum sürüyor**; platform oturumuna
+  süre sınırı yok.
+
+### Performans
+
+- [ ] 🟡 **`by-date` ucu kullanılmıyor / sayfalama yok** (analiz: O7)
+  - İşletme paneli bütün randevu geçmişini tek seferde çekip tarayıcıda süzüyor.
+  - Çözüm: tarih aralığı (`from`, `to`) ve `Pageable` destekli uçlar; takvim yalnızca
+    görünen aralığı, liste sayfa sayfa istesin. Müşteri ve platform işletme listeleri de.
+
+### Kod kalitesi
+
+- [ ] 🟡 **Unutulmuş debug logları** — `frontend/src/AdminAppointments.jsx` çalışma
+  saatleri yüklemesinde "Günler state öncesi / güncellendi"; backend'de
+  `GlobalExceptionHandler` ve `PlatformAdminBootstrap` `System.out.println` kullanıyor.
+  ESLint'e `no-console`, backend'de SLF4J.
+- [ ] 🟡 **Kullanılmayan varsayılan Spring kullanıcısı** — açılışta "Using generated
+  security password" uyarısı; `UserDetailsServiceAutoConfiguration` hariç tutulmalı.
+- [ ] 🟡 **Bilinmeyen kayıt 500 dönüyor** (analiz: O5) — `NoSuchElementException` için
+  404 dönen handler (ör. olmayan işletme adresi).
+- [ ] 🟡 **`AdminAppointments.jsx` lint hataları** — `useEffect` içinde state güncelleme
+  (`react-hooks/set-state-in-effect`, v1.0 öncesinden).
+- [ ] 🟡 **Büyük frontend dosyaları ve router** — `AdminAppointments.jsx` ~4200 satır;
+  sayfalar elle seçiliyor. Bileşenlere bölme ve bir router.
+- [ ] 🟡 **Tekrarlanan yetki kodu** — `AdminAppointmentController` ve
+  `BusinessSettingsController` kendi `checkAdmin`'ini, diğerleri `AdminAccessService`'i
+  kullanıyor; platform kontrolü dört controller'da kopya. Kurallar artık `SecurityConfig`'te
+  olduğu için controller kontrolleri sadeleştirilebilir. Controller'lardaki eski
+  `@CrossOrigin(localhost…)` notları da silinmeli.
+
+### Tanıtım sitesi
+
+- [ ] 🟡 **Sunucu hata mesajları İngilizce sayfada Türkçe** — başvuru formunda sunucunun
+  döndürdüğü doğrulama mesajları (ör. geçersiz telefon) Türkçe; hata kodu + istemcide çeviri.
+- [ ] 🟡 **İlk açılışta kısa başlık/dil kayması** — `index.html` `lang="tr"` ile yükleniyor,
+  İngilizce tercihte React açılana kadar başlık Türkçe görünüyor.
+
+### Abonelik
+
+- [ ] 🟠 **İlk ödeme gelmeden gecikme sayılmıyor** (ör. esmia)
+  - `PlatformBillingService.suspendOverdue` yalnızca en az bir kez ödeme yapmış
+    işletmeleri askıya alıyor (bilinçli: "deneme işletmeleri kapanmaz"); ücreti tanımlı
+    olup hiç ödemeyen işletme süresiz açık kalıyor.
+  - Çözüm: `trial_ends_on`; deneme bittiyse ilk ödeme yokken de bekleme süresi sonunda
+    askıya al; panelde "Deneme" ve "İlk ödeme bekleniyor" ayrı.
+
+### SaaS'a dönüşüm (analiz: S1–S5)
+
+- [ ] 🟠 **S1 Tek kullanıcı/rol modeli** — kullanılmayan `app_user` + `business_membership`
+  (OWNER/MANAGER/STAFF) ile ayrı `business_admin` tablosu birleşmeli.
+- [ ] 🟠 **S2 Merkezi kiracı (tenant) bağlamı** — `business_id` filtreleri elle yazılıyor;
+  Hibernate filtresi ya da PostgreSQL RLS.
+- [ ] 🟠 **S3 Yatay ölçek** — oturumlar bellekte (Spring Session JDBC/Redis); zamanlanmış
+  işler her sunucuda çalışır (ShedLock).
+- [ ] 🟠 **S4 Plan ve ödeme** — plan/özellik sınırları ve ödeme sağlayıcısı (iyzico/Stripe);
+  bugün ödemeler elle kaydediliyor.
+- [ ] 🟡 **S5 Sektör şablonları ve dil** — Türkiye'ye özel telefon biçimi, sabit sektör
+  listesi, panel ve müşteri sayfasındaki Türkçe metinler (tanıtım sitesi v1.0'da TR/EN).
