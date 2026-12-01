@@ -61,7 +61,9 @@ if (sahneler.length !== 11) throw new Error(`seslendirme-metni.md içinde 11 sah
 // ---- 2) Ses dosyaları: sessizlik kırpma, hafif gürültü süzgeci, ses düzeyi eşitleme ----
 let eksikSes = 0;
 for (const s of sahneler) {
-  const kaynak = ['wav', 'm4a', 'mp3'].map((u) => join(SES, `sahne-${iki(s.no)}.${u}`)).find(existsSync);
+  // Windows uzantıyı gizlediğinde "sahne-01.m4a.mp4" gibi çift uzantılı adlar oluşabilir; onlar da kabul edilir
+  const kaynak = ['wav', 'm4a', 'mp3', 'mp4', 'm4a.mp4', 'wav.mp4', 'm4a.m4a']
+    .map((u) => join(SES, `sahne-${iki(s.no)}.${u}`)).find(existsSync);
   if (!kaynak) {
     eksikSes++;
     s.ses = null;
@@ -69,12 +71,48 @@ for (const s of sahneler) {
     continue;
   }
   s.ses = join(ARA, `ses-${iki(s.no)}.wav`);
+  const sinir = konusmaSiniri(kaynak);
+  s.kirpma = sinir;
+  // Konuşmanın 0,15 sn öncesinden 0,3 sn sonrasına kadar al; hafif gürültü süzgeci ve ses düzeyi eşitleme
   ffmpeg(['-i', kaynak, '-af',
-    'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,' +
-    'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse,' +
-    'highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000',
+    `atrim=start=${sinir.bas.toFixed(3)}:end=${sinir.son.toFixed(3)},asetpts=PTS-STARTPTS,` +
+    'afade=t=in:d=0.05,highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,' +
+    `areverse,afade=t=in:d=0.08,areverse`,
     '-ac', '2', '-ar', '48000', s.ses]);
   s.konusma = sure(s.ses);
+  // Altyazıları cümle aralarına oturtmak için işlenmiş sestedeki duraklar
+  s.duraklar = sesParcalari(s.ses, -38, 0.4).sessizlik.filter((d) => d.bas > 0.3 && d.son < s.konusma - 0.3);
+}
+
+// Sesteki sessiz ve sesli bölümler (silencedetect)
+function sesParcalari(dosya, esik, enAz) {
+  const e = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', dosya, '-af', `silencedetect=noise=${esik}dB:d=${enAz}`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const toplam = sure(dosya);
+  const sessizlik = [];
+  let acik = null;
+  for (const m of e.matchAll(/silence_(start|end): (-?[\d.]+)/g)) {
+    if (m[1] === 'start') acik = Math.max(0, Number(m[2]));
+    else { sessizlik.push({ bas: acik ?? 0, son: Number(m[2]) }); acik = null; }
+  }
+  if (acik !== null) sessizlik.push({ bas: acik, son: toplam });
+  const sesli = [];
+  let t = 0;
+  for (const s of sessizlik) { if (s.bas > t) sesli.push({ bas: t, son: s.bas }); t = s.son; }
+  if (t < toplam) sesli.push({ bas: t, son: toplam });
+  return { toplam, sessizlik, sesli };
+}
+
+// Konuşmanın başı ve sonu: kayıt tuşu tıkı ya da nefes gibi uçlardaki kısa sesler atlanır
+// (uzun bir sessizlikle konuşmadan ayrılmış, 0,9 sn'den kısa parçalar)
+function konusmaSiniri(dosya) {
+  const { toplam, sesli } = sesParcalari(dosya, -38, 0.3);
+  if (sesli.length === 0) return { bas: 0, son: toplam, atlanan: [] };
+  const atlanan = [];
+  let i = 0;
+  let j = sesli.length - 1;
+  while (i < j && sesli[i].son - sesli[i].bas < 0.9 && sesli[i + 1].bas - sesli[i].son >= 1.0) atlanan.push({ ...sesli[i++], yer: 'baş' });
+  while (j > i && sesli[j].son - sesli[j].bas < 0.9 && sesli[j].bas - sesli[j - 1].son >= 1.0) atlanan.push({ ...sesli[j--], yer: 'son' });
+  return { bas: Math.max(0, sesli[i].bas - 0.15), son: Math.min(toplam, sesli[j].son + 0.3), atlanan };
 }
 const onizleme = eksikSes > 0;
 const AD = onizleme ? 'kullanim-videosu-onizleme' : 'kullanim-videosu';
@@ -185,7 +223,7 @@ for (const s of sahneler) {
   s.sure = sure(cikis.replace('.mp4', '.mov'));
   s.dosya = cikis.replace('.mp4', '.mov');
   parcalar.push(s);
-  console.log(`Sahne ${iki(s.no)}: ${s.sure.toFixed(1)} sn${s.hiz && s.hiz > 1.001 ? ` (kayıt ${s.hiz.toFixed(2)}× hızlı)` : ''}${s.ses ? '' : ' – ses yok'}`);
+  console.log(`Sahne ${iki(s.no)}: ${s.sure.toFixed(1)} sn${s.hiz && s.hiz > 1.001 ? ` (kayıt ${s.hiz.toFixed(2)}× hızlı)` : ''}${s.ses ? '' : ' – ses yok'}${s.kirpma?.atlanan.length ? ` – uçta atlanan kısa ses: ${s.kirpma.atlanan.map((a) => `${a.yer} ${a.bas.toFixed(2)}–${a.son.toFixed(2)} sn`).join(', ')}` : ''}`);
 }
 
 // ---- 5) Altyazı (SRT teslim için, ASS videoya gömmek için) ----
@@ -231,11 +269,27 @@ for (const [k, s] of parcalar.entries()) {
   // Kısa cümleler de okunabilecek kadar ekranda kalsın
   const agirlik = (c) => Math.max(c.length, 28);
   const toplam = liste.reduce((a, c) => a + agirlik(c), 0);
-  let t = bas + SES_ONCE;
-  for (const c of liste) {
-    const d = s.konusma * (agirlik(c) / toplam);
-    ipuclari.push({ bas: t, son: Math.min(t + d, bas + s.sure - GECIS) - 0.05, yazi: satirla(c) });
-    t += d;
+  // Önce metin uzunluğuna göre orantılı sınırlar; ses varsa her sınır en yakın cümle arası duraklamaya oturtulur
+  const sinirlar = [];
+  let birikim = 0;
+  for (const c of liste.slice(0, -1)) { birikim += agirlik(c); sinirlar.push({ son: s.konusma * birikim / toplam }); }
+  for (const sn of sinirlar) sn.bas = sn.son;
+  let kullanilan = -1;
+  for (const sn of sinirlar) {
+    let enIyi = null;
+    (s.duraklar || []).forEach((d, i) => {
+      if (i <= kullanilan) return;
+      const orta = (d.bas + d.son) / 2;
+      const puan = Math.abs(orta - sn.son) - 0.8 * (d.son - d.bas);
+      if (Math.abs(orta - sn.son) <= 2.5 && (!enIyi || puan < enIyi.puan)) enIyi = { i, d, puan };
+    });
+    if (enIyi) { kullanilan = enIyi.i; sn.son = enIyi.d.bas + 0.1; sn.bas = enIyi.d.son - 0.05; }
+  }
+  const sesBas = s.ses ? 0.1 : 0;
+  for (const [n, c] of liste.entries()) {
+    const t0 = n === 0 ? sesBas : sinirlar[n - 1].bas;
+    const t1 = n === liste.length - 1 ? s.konusma - 0.1 : sinirlar[n].son;
+    ipuclari.push({ bas: bas + SES_ONCE + t0, son: Math.min(bas + SES_ONCE + t1, bas + s.sure - GECIS) - 0.05, yazi: satirla(c) });
   }
   bas += s.sure - (k < parcalar.length - 1 ? GECIS : 0);
 }
@@ -282,6 +336,6 @@ ffmpeg([...girdi, '-filter_complex', fc.join(';'), '-map', '[vout]', '-map', '[a
   '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', hedefVideo]);
 
 const gercek = sure(hedefVideo);
-writeFileSync(join(ARA, 'ozet.json'), JSON.stringify(parcalar.map((s) => ({ sahne: s.no, ad: s.ad, baslangic: +s.baslangic.toFixed(2), sure: +s.sure.toFixed(2), ses: Boolean(s.ses), hiz: s.hiz ? +s.hiz.toFixed(2) : 1 })), null, 2));
+writeFileSync(join(ARA, 'ozet.json'), JSON.stringify(parcalar.map((s) => ({ sahne: s.no, ad: s.ad, baslangic: +s.baslangic.toFixed(2), sure: +s.sure.toFixed(2), ses: Boolean(s.ses), hiz: s.hiz ? +s.hiz.toFixed(2) : 1, kirpma: s.kirpma || null, duraklar: s.duraklar || [] })), null, 2));
 console.log(`\n${onizleme ? `ÖNİZLEME (${eksikSes} sahnenin sesi yok)` : 'Tamam'}: ${hedefVideo}`);
 console.log(`Süre: ${Math.floor(gercek / 60)} dk ${Math.round(gercek % 60)} sn (hesaplanan ${toplamSure.toFixed(1)} sn)`);

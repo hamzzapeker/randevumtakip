@@ -23,11 +23,11 @@ export const ACILIS = {
 // Kapanış kartı: iletişim satırını buradan değiştirin
 export const KAPANIS = {
   baslik: 'Bilgi ve kurulum için:',
-  iletisim: '[iletişim bilgisi]',
+  iletisim: 'randevumtakip.com',
 };
 
 export const GECIS = 0.5;        // sahneler arası yumuşak geçiş (sn)
-export const SES_ONCE = 0.4;     // sahne başladıktan sonra sesin girdiği an (sn)
+export const SES_ONCE = 0.5;     // sahne başladıktan sonra sesin girdiği an (sn); geçişten (GECIS) kısa olmasın
 export const SES_SONRA = 0.8;    // ses bittikten sonra görüntünün sürdüğü süre (sn)
 export const EN_FAZLA_HIZ = 1.5; // ekran kaydı sese yetişmek için en fazla bu kadar hızlanır
 export const KART_EN_AZ = 4;     // açılış/kapanış kartı en az süre (sn)
