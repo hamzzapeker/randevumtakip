@@ -120,7 +120,6 @@
 **Tıklamalar:**
 1. Form doldurulur:
    - Hizmet adı: `Saç bakım maskesi`
-   - Açıklama: `Nem ve parlaklık bakımı`
    - Süre: `30`
    - Fiyat: `600`
 2. "Hizmeti ekle" düğmesine basılır; yeni hizmet listede görünür.

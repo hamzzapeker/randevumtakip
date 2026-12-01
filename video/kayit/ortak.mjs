@@ -152,18 +152,20 @@ export async function sahneBaslat(no, { telefon = false, oturum = false } = {}) 
 
   const bekle = (ms) => page.waitForTimeout(ms);
 
-  // İnsan hızında, yumuşak hızlanıp yavaşlayan imleç hareketi
+  // İnsan hızında, yumuşak hızlanıp yavaşlayan imleç hareketi.
+  // Kayıt sırasında her tarayıcı çağrısı 30–60 ms sürebildiği için adımlar saate göre ilerler.
   async function git(x, y, sure) {
-    const dx = x - imlec.x;
-    const dy = y - imlec.y;
-    const mesafe = Math.hypot(dx, dy);
-    const ms = sure ?? Math.min(900, 250 + mesafe * 0.55);
-    const adim = Math.max(8, Math.round(ms / 16));
-    for (let i = 1; i <= adim; i++) {
-      const t = i / adim;
+    const x0 = imlec.x;
+    const y0 = imlec.y;
+    const dx = x - x0;
+    const dy = y - y0;
+    const ms = sure ?? Math.min(900, 250 + Math.hypot(dx, dy) * 0.55);
+    const bas = Date.now();
+    for (;;) {
+      const t = Math.min(1, (Date.now() - bas) / ms);
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      await page.mouse.move(imlec.x + dx * e, imlec.y + dy * e);
-      await page.waitForTimeout(16);
+      await page.mouse.move(x0 + dx * e, y0 + dy * e);
+      if (t >= 1) break;
     }
     imlec.x = x;
     imlec.y = y;
@@ -202,8 +204,10 @@ export async function sahneBaslat(no, { telefon = false, oturum = false } = {}) 
       await bekle(150);
     }
     for (const ch of metin) {
+      const bas = Date.now();
       await page.keyboard.type(ch);
-      await bekle(hiz + Math.round(Math.random() * 45));
+      const kalan = hiz + Math.round(Math.random() * 45) - (Date.now() - bas);
+      if (kalan > 0) await bekle(kalan);
     }
     await bekle(250);
   }
@@ -227,10 +231,15 @@ export async function sahneBaslat(no, { telefon = false, oturum = false } = {}) 
   }
 
   async function kaydir(dy, sure = 700) {
-    const adim = Math.max(8, Math.round(sure / 16));
-    for (let i = 0; i < adim; i++) {
-      await page.mouse.wheel(0, dy / adim);
-      await page.waitForTimeout(16);
+    // Saate göre: geçen süreye düşen kaydırma miktarı kadar tekerlek
+    const bas = Date.now();
+    let yapilan = 0;
+    for (;;) {
+      const t = Math.min(1, (Date.now() - bas) / sure);
+      const hedefY = dy * t;
+      await page.mouse.wheel(0, hedefY - yapilan);
+      yapilan = hedefY;
+      if (t >= 1) break;
     }
     await bekle(250);
   }
@@ -244,6 +253,9 @@ export async function sahneBaslat(no, { telefon = false, oturum = false } = {}) 
       const fark = k.y - ust;
       if (Math.abs(fark) < 30) break;
       await kaydir(fark, Math.min(1400, 400 + Math.abs(fark) * 0.8));
+      // Sayfa sonuna/başına gelindiyse (öğe yerinden oynamadıysa) yeniden denemeye gerek yok
+      const k2 = await loc.boundingBox();
+      if (Math.abs(k2.y - k.y) < 5) break;
     }
   }
 
@@ -264,7 +276,18 @@ export async function sahneBaslat(no, { telefon = false, oturum = false } = {}) 
     console.log(`${ad}: kaydedildi (${(isaretler.son - (isaretler.basla ?? 0)).toFixed(1)} sn)`);
   }
 
-  return { page, context, bekle, git, uzerine, tikla, yaz, sec, kaydir, goster, isaretle, bitir, imlec };
+  // VIDEO_ZAMAN=1 ile her adımın süresi yazdırılır (sahne temposunu ayarlamak için)
+  const zamanla = (ad, fn) => async (...a) => {
+    const t = Date.now();
+    const r = await fn(...a);
+    if (process.env.VIDEO_ZAMAN) console.log(`  ${((t - t0) / 1000).toFixed(1).padStart(5)} sn  ${ad.padEnd(7)} ${((Date.now() - t) / 1000).toFixed(2)} sn`);
+    return r;
+  };
+  return {
+    page, context, bekle, git, imlec, isaretle, bitir,
+    uzerine: zamanla('uzerine', uzerine), tikla: zamanla('tikla', tikla), yaz: zamanla('yaz', yaz),
+    sec: zamanla('sec', sec), kaydir: zamanla('kaydir', kaydir), goster: zamanla('goster', goster),
+  };
 }
 
 // Panele giriş yapar ve oturumu geçici dosyaya kaydeder (kayıt edilmez).

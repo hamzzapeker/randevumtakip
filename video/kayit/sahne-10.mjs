@@ -16,17 +16,20 @@ await goster(page.getByText('Randevu kuralları', { exact: true }), 200);
 await uzerine(page.locator('select:visible').filter({ hasText: 'Randevu saatine kadar' }).first(), 1800);
 
 // Bildirimler ve SMS geçmişi
+isaretle('cumle2'); // seslendirmede 2. cümlenin başladığı ekran anı
 await goster(page.getByText('Müşteriye', { exact: true }), 200);
 await uzerine(page.getByText('Randevu alınınca onay mesajı'), 700);
 await uzerine(page.getByText('Randevudan önce hatırlatma'), 700);
 await uzerine(page.locator('select:visible').filter({ hasText: 'Randevudan 3 saat önce' }).last(), 900);
 const smsGoster = page.locator('button:visible').filter({ hasText: /^Göster$/ }).first();
+isaretle('cumle3'); // seslendirmede 3. cümlenin başladığı ekran anı
 await goster(smsGoster, 300);
 await tikla(smsGoster, 1400);
 await kaydir(380, 1000);
 await bekle(1200);
 
 // Bu cihazda bildirim al
+isaretle('cumle4'); // seslendirmede 4. cümlenin başladığı ekran anı
 await goster(page.getByText('Bu cihazda bildirim al', { exact: true }), 200);
 await uzerine(page.locator('button:visible').filter({ hasText: 'Bildirimleri aç' }), 2200);
 

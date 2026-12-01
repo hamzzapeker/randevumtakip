@@ -18,6 +18,7 @@ await tikla(dugme('Takvim'), 2200);
 await tikla(dugme('Liste'), 1600);
 
 // Elle randevu ekleme
+isaretle('cumle2'); // seslendirmede 2. cümlenin başladığı ekran anı
 await tikla(page.locator('button:visible').filter({ hasText: 'Randevu ekle' }).first(), 1000);
 const pencere = page.locator('[role=dialog]').last();
 await yaz(pencere.locator('input[type=text]').first(), 'Murat Er');
@@ -40,6 +41,7 @@ const satir = (ad) => page.locator('li, div')
 await uzerine(page.getByText('Murat Er', { exact: true }).first(), 1200);
 
 // Erteleme
+isaretle('cumle3'); // seslendirmede 3. cümlenin başladığı ekran anı
 await tikla(satir('Zeynep Arslan').locator('button').filter({ hasText: /^Ertele$/ }), 1000);
 const ertele = page.locator('[role=dialog]').last();
 const yeniSaat = ertele.locator('button:visible').filter({ hasText: /^\d{2}:\d{2}$/ }).nth(2);
@@ -48,6 +50,7 @@ await tikla(yeniSaat, 600);
 await tikla(ertele.locator('button').filter({ hasText: 'Yeni saati kaydet' }), 1800);
 
 // İptal
+isaretle('cumle4'); // seslendirmede 4. cümlenin başladığı ekran anı
 await tikla(satir('Burak Şahin').locator('button').filter({ hasText: /^İptal$/ }), 1200);
 const iptal = page.locator('[role=dialog]').last();
 await uzerine(iptal.getByText('Bu saat yeniden müşterilere açılacak.'), 900);

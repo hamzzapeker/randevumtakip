@@ -41,24 +41,26 @@ await yaz(adKutusu, 'Leyla Tan');
 await tikla(page.getByRole('button', { name: 'Devam et' }), 1200);
 
 // Menü → Randevu al
-await tikla(page.getByRole('button', { name: /Randevu al/ }), 1000);
+isaretle('cumle2'); // seslendirmede 2. cümlenin başladığı ekran anı
+await tikla(page.getByRole('button', { name: /Randevu al/ }), 800);
 
 // Hizmet ve çalışan
 await tikla(page.locator('.cb-service').filter({ hasText: /^Fön/ }), 800);
 await tikla(page.locator('.cb-staff__option').filter({ hasText: 'Fark etmez' }), 700);
-await tikla(page.getByRole('button', { name: 'Devam et' }), 1200);
+await tikla(page.getByRole('button', { name: 'Devam et' }), 900);
 
 // Gün ve saat: yarın, ilk boş saat
-await tikla(page.locator('.cb-day').nth(1), 1200);
+await tikla(page.locator('.cb-day').nth(1), 900);
 const bosSaat = page.locator('[aria-label$="boş, seç"]').nth(2);
 await bosSaat.waitFor({ timeout: 10000 });
 await uzerine(bosSaat, 300);
-await tikla(bosSaat, 1400); // boş saate dokununca özet penceresi açılır
+await tikla(bosSaat, 1100); // boş saate dokununca özet penceresi açılır
 
 // Onay
-await tikla(page.getByRole('button', { name: 'Onayla', exact: true }), 2200);
+await tikla(page.getByRole('button', { name: 'Onayla', exact: true }), 1500);
 
 // Randevularım
+isaretle('cumle3'); // seslendirmede 3. cümlenin başladığı ekran anı
 await tikla(page.locator('button:visible', { hasText: 'Randevularımı gör' }).last(), 1500);
 const iptal = page.locator('button:visible', { hasText: 'Randevuyu iptal et' }).first();
 await uzerine(iptal, 2200);
