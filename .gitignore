@@ -37,3 +37,6 @@ video/.tmp/
 video/cikti/
 video/ses/*
 !video/ses/BENIOKU.md
+
+# Tanıtım sayfasının videoları (web için küçültülmüş) repoda tutulur
+!frontend/public/videos/*.mp4

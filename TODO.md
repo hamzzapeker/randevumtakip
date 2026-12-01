@@ -57,6 +57,12 @@ geçmişinde: `git log v1.0`. Canlıya çıkış adımları ve migration notlar�
   - Başvuru formu ve müşteri telefon girişi kişisel veri topluyor: aydınlatma metni /
     gizlilik sayfası ve formdaki onay metninden bu sayfaya bağlantı.
 
+- [ ] 🟡 **Tanıtım sayfası videolarının yeri**
+  - Şu an `frontend/public/videos/` altında, git içinde (~21 MB; `.gitignore` istisnası).
+    Videolar sık değişecekse Git LFS ya da CDN / nesne depolama düşünülmeli.
+  - Sunucu `.mp4` dosyalarını `Accept-Ranges` ile (kısmi istek) ve uzun önbellek
+    süresiyle vermeli; bölüme atlama buna dayanıyor. Caddy varsayılan olarak destekler.
+
 ---
 
 ## İlk müşterilerden sonra

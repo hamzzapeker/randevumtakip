@@ -14,7 +14,7 @@ const en = {
   header: {
     nav: [
       { href: '#sektorler', label: 'Who it’s for' },
-      { href: '#nasil', label: 'How it works' },
+      { href: '#nasil-calisir', label: 'How it works' },
       { href: '#ozellikler', label: 'Features' },
       { href: '#sorular', label: 'FAQ' },
     ],
@@ -37,40 +37,49 @@ const en = {
     title: 'Fewer calls. Fuller calendar.',
     lead:
       'Your clients see your open slots on their own phone and book themselves. You run the whole day from one simple panel, without putting down the scissors.',
-    checks: [
-      'We set up your services and team with you',
-      'No app or sign-up needed for your clients',
-      'A real person to call if anything goes wrong',
-    ],
-    primary: 'Show me how it works',
-    secondary: 'How does it work?',
-    note: 'The phone on the right works like the real thing. Pick a time and try it.',
+    primary: 'Apply now',
   },
 
-  demo: {
-    aria: 'Sample client booking screen',
-    businessInitials: 'NS',
-    businessName: 'Northside Hair Studio',
-    sample: 'Sample business',
-    service: 'Service',
-    day: 'Day',
-    time: 'Time',
-    today: 'Today',
-    services: [
-      { name: 'Haircut', minutes: 30 },
-      { name: 'Beard trim', minutes: 15 },
-      { name: 'Cut & beard', minutes: 45 },
+  // Promo film in the hero (muted, looping)
+  heroVideo: {
+    label: 'RandevumTakip promo film',
+    soundOn: 'Turn sound on',
+    soundOff: 'Turn sound off',
+    play: 'Play the promo film',
+    pause: 'Pause the promo film',
+    // The video's on-screen text is Turkish
+    languageTag: 'Türkçe',
+    languageNote: 'This video is in Turkish',
+  },
+
+  // Product walkthrough in the "How it works" section
+  usageVideo: {
+    title: 'How it works',
+    lead: 'A three-minute tour: how a client books, and how you run your day from the panel.',
+    label: 'RandevumTakip walkthrough video',
+    play: 'Play the walkthrough video',
+    duration: '3 min 15 s',
+    chaptersTitle: 'Chapters',
+    chaptersHint: 'Tap a chapter to jump to it.',
+    subtitles: 'Subtitles',
+    subtitlesOn: 'On',
+    subtitlesOff: 'Off',
+    subtitleLabel: 'Türkçe (Turkish)',
+    languageTag: 'Türkçe',
+    languageNote: 'This video and its subtitles are in Turkish',
+    chapters: [
+      'Opening',
+      'How a client books',
+      'Logging in to the panel',
+      'Overview',
+      'Appointments: view, add, reschedule, cancel',
+      'Clients and the client card',
+      'Adding and editing services',
+      'Team, schedules and time off',
+      'Opening hours and holidays',
+      'Business settings and notifications',
+      'Closing',
     ],
-    busy: (time) => `${time} is taken. A booked slot is never offered twice.`,
-    cta: 'Book this time',
-    doneTitle: 'You’re booked in',
-    doneWhen: (day, time) => `${day} at ${time}`,
-    again: 'Try again',
-    addedTitle: 'Added to calendar',
-    addedDefault: 'Haircut, tomorrow 14:00',
-    addedLine: (service, day, time) => `${service}, ${day} ${time}`,
-    remindersTitle: 'Reminders scheduled',
-    remindersText: 'To tomorrow’s 6 clients',
   },
 
   band: {

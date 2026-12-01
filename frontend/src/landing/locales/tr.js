@@ -13,7 +13,7 @@ const tr = {
   header: {
     nav: [
       { href: '#sektorler', label: 'Kimler için' },
-      { href: '#nasil', label: 'Nasıl işliyor' },
+      { href: '#nasil-calisir', label: 'Nasıl çalışır' },
       { href: '#ozellikler', label: 'Özellikler' },
       { href: '#sorular', label: 'Sorular' },
     ],
@@ -36,40 +36,48 @@ const tr = {
     title: 'Telefon susar, takvim dolar.',
     lead:
       'Müşterilerin boş saatleri kendi telefonundan görür ve randevusunu kendisi alır. Sen makası bırakmadan bütün günü panelinden yönetirsin.',
-    checks: [
-      'Hizmetlerini ve çalışanlarını sisteme birlikte giriyoruz',
-      'Müşterine uygulama ya da üyelik gerekmiyor',
-      'Bir sorun olursa arayacağın bir insan var',
-    ],
-    primary: 'Sistemi bana göster',
-    secondary: 'Nasıl işliyor?',
-    note: 'Yandaki ekran gerçek gibi çalışır; bir saat seçip dene.',
+    primary: 'Başvuru bırak',
   },
 
-  demo: {
-    aria: 'Örnek müşteri randevu ekranı',
-    businessInitials: 'KS',
-    businessName: 'Kuzey Saç Tasarım',
-    sample: 'Örnek işletme',
-    service: 'Hizmet',
-    day: 'Gün',
-    time: 'Saat',
-    today: 'Bugün',
-    services: [
-      { name: 'Kesim', minutes: 30 },
-      { name: 'Sakal', minutes: 15 },
-      { name: 'Kesim ve sakal', minutes: 45 },
+  // Hero'daki tanıtım filmi (sessiz, döngüde)
+  heroVideo: {
+    label: 'RandevumTakip tanıtım filmi',
+    soundOn: 'Sesi aç',
+    soundOff: 'Sesi kapat',
+    play: 'Tanıtım filmini oynat',
+    pause: 'Tanıtım filmini duraklat',
+    languageTag: '',
+    languageNote: '',
+  },
+
+  // "Nasıl çalışır?" bölümündeki kullanım videosu
+  usageVideo: {
+    title: 'Nasıl çalışır?',
+    lead: 'Üç dakikalık turda müşterinin randevu almasını ve senin panelini adım adım izle.',
+    label: 'RandevumTakip kullanım videosu',
+    play: 'Kullanım videosunu oynat',
+    duration: '3 dk 15 sn',
+    chaptersTitle: 'Bölümler',
+    chaptersHint: 'Bir bölüme dokun, video oradan başlasın.',
+    subtitles: 'Altyazı',
+    subtitlesOn: 'Açık',
+    subtitlesOff: 'Kapalı',
+    subtitleLabel: 'Türkçe',
+    languageTag: '',
+    languageNote: '',
+    chapters: [
+      'Açılış',
+      'Müşteri randevuyu nasıl alır',
+      'Panele giriş',
+      'Genel bakış',
+      'Randevular: görüntüle, ekle, ertele, iptal et',
+      'Müşteriler ve müşteri kartı',
+      'Hizmet ekleme ve düzenleme',
+      'Personel, program ve izinler',
+      'Çalışma saatleri ve tatil günleri',
+      'İşletme ayarları ve bildirimler',
+      'Kapanış',
     ],
-    busy: (time) => `${time} dolu. Dolu saat kimseye ikinci kez verilmez.`,
-    cta: 'Bu saati al',
-    doneTitle: 'Saatin ayrıldı',
-    doneWhen: (day, time) => `${day}, saat ${time}`,
-    again: 'Tekrar dene',
-    addedTitle: 'Takvimine eklendi',
-    addedDefault: 'Kesim, yarın 14:00',
-    addedLine: (service, day, time) => `${service}, ${day} ${time}`,
-    remindersTitle: 'Hatırlatmalar yolda',
-    remindersText: 'Yarın gelecek 6 müşteriye',
   },
 
   band: {

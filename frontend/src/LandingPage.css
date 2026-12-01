@@ -1948,3 +1948,413 @@
     display: none;
   }
 }
+
+/* ---------- Videolar ---------- */
+
+/* Yalnızca ekran okuyucular için metin */
+.lp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Hero: solda metin, sağda film (film biraz daha geniş) */
+.lp-hero {
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 56px;
+}
+
+.lp-hero__media {
+  position: relative;
+}
+
+/* Filmin arkasındaki yumuşak ışık */
+.lp-hero__media::before {
+  content: '';
+  position: absolute;
+  inset: 8% -4% -6% 6%;
+  z-index: -1;
+  border-radius: 40px;
+  background: linear-gradient(135deg, rgba(14, 124, 102, 0.22), rgba(244, 183, 64, 0.2));
+  filter: blur(42px);
+}
+
+.lp-vframe {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #0b1210;
+  box-shadow:
+    0 0 0 1px rgba(21, 36, 32, 0.08),
+    0 44px 90px -46px rgba(21, 36, 32, 0.6),
+    0 18px 36px -26px rgba(14, 124, 102, 0.4);
+}
+
+.lp-vframe--flat {
+  box-shadow:
+    0 0 0 1px rgba(21, 36, 32, 0.08),
+    0 34px 70px -44px rgba(21, 36, 32, 0.55);
+}
+
+.lp-vframe__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #0b1210;
+}
+
+/* Telefonda dikey film: ekranı kaplamayan bir telefon çerçevesi */
+.lp-vphone {
+  position: relative;
+  width: min(64vw, 280px);
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  padding: 9px;
+  border-radius: 44px;
+  background: var(--lp-frame);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+    0 40px 70px -34px rgba(21, 36, 32, 0.7);
+}
+
+.lp-vphone::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  z-index: 2;
+  width: 78px;
+  height: 20px;
+  margin-left: -39px;
+  border-radius: 999px;
+  background: var(--lp-frame);
+}
+
+.lp-vphone .lp-vframe__video {
+  border-radius: 36px;
+}
+
+/* Film denetimleri: köşede küçük, buzlu cam düğmeler */
+.lp-vctrl {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+
+.lp-vphone .lp-vctrl {
+  right: 22px;
+  bottom: 22px;
+}
+
+.lp-vbtn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(12, 20, 18, 0.5);
+  color: #ffffff;
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.lp-vbtn:hover {
+  background: rgba(12, 20, 18, 0.75);
+  transform: scale(1.06);
+}
+
+/* Oynat üçgeni dolu görünsün */
+.lp-vbtn svg path[d^='M8 5.5'],
+.lp-vplay svg path,
+.lp-tour__play svg path {
+  fill: currentColor;
+}
+
+/* "Hareketi azalt" açıkken: ortada büyük oynat düğmesi */
+.lp-vplay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  padding: 0 0 0 4px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--lp-green);
+  box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.25), 0 18px 40px -14px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+
+/* İngilizce sayfada "Türkçe" etiketi */
+.lp-vtag {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #152420;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.lp-vphone .lp-vtag {
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* ---------- Nasıl çalışır: kullanım videosu ---------- */
+
+.lp-tour__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 28px;
+  max-width: 1152px;
+  margin: 0 auto;
+}
+
+/* Kapak üstündeki büyük oynat düğmesi */
+.lp-tour__start {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(180deg, rgba(8, 16, 14, 0) 50%, rgba(8, 16, 14, 0.45));
+  cursor: pointer;
+}
+
+.lp-tour__play {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  padding-left: 6px;
+  border-radius: 50%;
+  background: var(--lp-green);
+  color: #ffffff;
+  box-shadow:
+    0 0 0 12px rgba(255, 255, 255, 0.22),
+    0 22px 44px -14px rgba(14, 124, 102, 0.8);
+  transition: transform 0.25s ease;
+}
+
+.lp-tour__start:hover .lp-tour__play {
+  transform: scale(1.07);
+}
+
+.lp-tour__duration {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(12, 20, 18, 0.62);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+
+.lp-tour video::cue {
+  background: rgba(10, 16, 14, 0.78);
+  color: #ffffff;
+  font-family: var(--lp-body);
+}
+
+/* Bölüm listesi: masaüstünde videoyla aynı yükseklikte, gerekirse kayar */
+.lp-tour__side {
+  display: flex;
+  flex-direction: column;
+  height: 0;
+  min-height: 100%;
+  padding: 22px 16px 12px;
+  border: 1px solid var(--lp-line);
+  border-radius: 24px;
+  background: var(--lp-surface);
+  box-shadow: var(--lp-shadow);
+}
+
+.lp-tour__side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.lp-tour__side-head h3 {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.lp-tour__hint {
+  margin: 4px 8px 12px;
+  color: var(--lp-muted);
+  font-size: 14px;
+}
+
+.lp-cc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid var(--lp-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lp-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lp-cc.is-on {
+  border-color: transparent;
+  background: var(--lp-green-soft);
+  color: var(--lp-green-deep-fg);
+}
+
+.lp-chapters {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px 0 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.lp-chapter {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lp-chapter:hover {
+  background: var(--lp-paper);
+}
+
+.lp-chapter__time {
+  color: var(--lp-muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-chapter.is-on {
+  background: var(--lp-green-soft);
+  color: var(--lp-green-deep-fg);
+}
+
+.lp-chapter.is-on .lp-chapter__title {
+  font-weight: 700;
+}
+
+.lp-chapter.is-on .lp-chapter__time {
+  color: var(--lp-green-fg);
+}
+
+/* Karanlık tema */
+.lp[data-theme='dark'] .lp-vframe,
+.lp[data-theme='dark'] .lp-vframe--flat {
+  box-shadow:
+    0 0 0 1px #2a3934,
+    0 44px 90px -40px rgba(0, 0, 0, 0.95);
+}
+
+.lp[data-theme='dark'] .lp-vphone {
+  box-shadow:
+    0 0 0 1px #2a3934,
+    0 40px 70px -30px rgba(0, 0, 0, 0.95);
+}
+
+.lp[data-theme='dark'] .lp-hero__media::before {
+  opacity: 0.6;
+}
+
+/* Tablet: film metnin altında, tam genişlik */
+@media (max-width: 1000px) {
+  .lp-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .lp-hero__media {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  .lp-tour__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-tour__side {
+    height: auto;
+    min-height: 0;
+  }
+
+  .lp-chapters {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 600px) {
+  .lp-tour__play {
+    width: 72px;
+    height: 72px;
+  }
+
+  .lp-tour__play svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .lp-tour__side {
+    padding: 18px 10px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-vbtn,
+  .lp-tour__play {
+    transition: none;
+  }
+}

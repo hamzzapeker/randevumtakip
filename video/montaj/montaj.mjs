@@ -115,7 +115,9 @@ function konusmaSiniri(dosya) {
   return { bas: Math.max(0, sesli[i].bas - 0.15), son: Math.min(toplam, sesli[j].son + 0.3), atlanan };
 }
 const onizleme = eksikSes > 0;
-const AD = onizleme ? 'kullanim-videosu-onizleme' : 'kullanim-videosu';
+// VIDEO_ALTYAZI=0: altyazı videoya gömülmez (web sitesinde .vtt olarak ayrıca verilir)
+const GOMULU_ALTYAZI = process.env.VIDEO_ALTYAZI !== '0';
+const AD = (onizleme ? 'kullanim-videosu-onizleme' : 'kullanim-videosu') + (GOMULU_ALTYAZI ? '' : '-altyazisiz');
 
 // ---- 3) Görsel parçalar (Playwright ile HTML'den PNG) ----
 const FONT = `'Segoe UI', 'Segoe UI Variable', system-ui, sans-serif`;
@@ -389,7 +391,7 @@ for (let i = 1; i < parcalar.length; i++) {
   vOnce = vSon;
   aOnce = aSon;
 }
-fc.push(`[vx]ass=altyazi.ass,format=yuv420p[vout]`);
+fc.push(GOMULU_ALTYAZI ? `[vx]ass=altyazi.ass,format=yuv420p[vout]` : `[vx]format=yuv420p[vout]`);
 fc.push(`[ax]aresample=48000[aout]`);
 const hedefVideo = join(CIKTI, `${AD}.mp4`);
 ffmpeg([...girdi, '-filter_complex', fc.join(';'), '-map', '[vout]', '-map', '[aout]',

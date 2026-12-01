@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import API_BASE_URL from './api.js';
 import BRAND from './brand.js';
 import { LANGUAGES, useLanguage, useTheme } from './landing/preferences.js';
+import { USAGE_CHAPTER_STARTS } from './landing/videoChapters.js';
 import './LandingPage.css';
 
 // Tanıtım sitesi (ana sayfa "/").
@@ -44,6 +45,11 @@ const ICONS = {
   chevron: 'M6 9l6 6 6-6',
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+  volume: 'M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',
+  mute: 'M11 5L6 9H3v6h3l5 4V5zM22 9l-6 6M16 9l6 6',
+  pause: 'M9 5v14M15 5v14',
+  play: 'M8 5.5v13l10.5-6.5z',
+  captions: 'M3 6h18v12H3zM10.5 10.2a2.2 2.2 0 1 0 0 3.6M17.5 10.2a2.2 2.2 0 1 0 0 3.6',
 };
 
 function Icon({ name, size = 20 }) {
@@ -281,181 +287,288 @@ function ApplicationForm() {
 }
 
 // ------------------------------------------------------------------
-// Hero: telefonda gerçekten tıklanabilen örnek randevu ekranı
+// Videolar
 // ------------------------------------------------------------------
 
-const DEMO_TIMES = ['10:00', '10:30', '11:00', '13:30', '14:00', '15:30'];
-const DEMO_BUSY = ['11:00', '13:30'];
+// Dosyalar public/videos/ altındadır (video/araclar/web-hazirla.mjs üretir)
+const HERO_VIDEO = {
+  wide: { src: '/videos/tanitim-yatay.mp4', poster: '/videos/tanitim-yatay.jpg' },
+  tall: { src: '/videos/tanitim-dikey.mp4', poster: '/videos/tanitim-dikey.jpg' },
+};
 
-function useDemoDays(locale, todayLabel) {
-  return useMemo(() => {
-    const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
-    const today = new Date();
+const USAGE_VIDEO = {
+  src: '/videos/kullanim-videosu.mp4',
+  poster: '/videos/kullanim-videosu.jpg',
+  subtitles: '/videos/kullanim-videosu.tr.vtt',
+};
 
-    return Array.from({ length: 5 }, (_, i) => {
-      const date = new Date(today);
-      date.setDate(today.getDate() + i);
-      return {
-        key: i,
-        name: i === 0 ? todayLabel : weekday.format(date).replace('.', ''),
-        day: date.getDate(),
-      };
-    });
-  }, [locale, todayLabel]);
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+
+  return matches;
 }
 
-function PhoneDemo({ onBooked }) {
-  const text = useText();
-  const t = text.demo;
-  const days = useDemoDays(text.meta.locale, t.today);
-  const [service, setService] = useState(0);
-  const [day, setDay] = useState(1);
-  const [time, setTime] = useState('14:00');
-  const [done, setDone] = useState(false);
-  const [busyTime, setBusyTime] = useState('');
+// Videodaki yazılar Türkçe: İngilizce sayfada köşede "Türkçe" etiketi
+function LanguageTag({ text, note }) {
+  if (!text) return null;
 
-  function pickTime(value) {
-    if (DEMO_BUSY.includes(value)) {
-      setBusyTime(value);
+  return (
+    <span className="lp-vtag" lang="tr" title={note}>
+      <span className="lp-sr">{note}: </span>
+      {text}
+    </span>
+  );
+}
+
+// Hero: tanıtım filmi. Masaüstünde yatay, telefonda dikey (telefon çerçevesinde).
+// Sessiz ve döngüde oynar; "Hareketi azalt" açıksa kendiliğinden başlamaz.
+function HeroVideo() {
+  const t = useText().heroVideo;
+  const tall = useMediaQuery('(max-width: 760px)');
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const videoRef = useRef(null);
+  const [muted, setMuted] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const source = tall ? HERO_VIDEO.tall : HERO_VIDEO.wide;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    setMuted(true);
+
+    if (reducedMotion) {
+      video.pause();
       return;
     }
 
-    setBusyTime('');
-    setTime(value);
+    video.play().catch(() => {
+      // Tarayıcı kendiliğinden oynatmaya izin vermezse kapak görseli kalır
+    });
+  }, [source.src, reducedMotion]);
+
+  function togglePlay() {
+    const video = videoRef.current;
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
   }
 
-  function confirm() {
-    setDone(true);
-    onBooked?.({ service, day, time });
+  function toggleSound() {
+    const video = videoRef.current;
+    video.muted = !video.muted;
+    setMuted(video.muted);
+    if (!video.muted && video.paused) video.play().catch(() => {});
   }
 
   return (
-    <div className="lp-phone" aria-label={t.aria}>
-      <div className="lp-phone__notch" aria-hidden="true" />
-      <div className="lp-phone__screen">
-        <div className="lp-phone__biz">
-          <span className="lp-phone__avatar" aria-hidden="true">
-            {t.businessInitials}
-          </span>
-          <div>
-            <strong>{t.businessName}</strong>
-            <span>{t.sample}</span>
-          </div>
-        </div>
+    <div className={`lp-hero__media${tall ? ' lp-hero__media--tall' : ''}`}>
+      <div className={tall ? 'lp-vphone' : 'lp-vframe'}>
+        <video
+          key={source.src}
+          ref={videoRef}
+          className="lp-vframe__video"
+          src={source.src}
+          poster={source.poster}
+          muted
+          loop
+          playsInline
+          autoPlay={!reducedMotion}
+          preload={reducedMotion ? 'none' : 'auto'}
+          aria-label={t.label}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+        />
 
-        {done ? (
-          <div className="lp-phone__done" role="status">
-            <span className="lp-phone__tick" aria-hidden="true">
-              <Icon name="check" size={28} />
-            </span>
-            <strong>{t.doneTitle}</strong>
-            <p>
-              {t.doneWhen(days[day].name, time)}
-              <br />
-              {t.services[service].name}
-            </p>
-            <button type="button" className="lp-phone__again" onClick={() => setDone(false)}>
-              {t.again}
-            </button>
-          </div>
+        <LanguageTag text={t.languageTag} note={t.languageNote} />
+
+        {!playing && reducedMotion ? (
+          <button type="button" className="lp-vplay" onClick={togglePlay} aria-label={t.play}>
+            <Icon name="play" size={30} />
+          </button>
         ) : (
-          <>
-            <p className="lp-phone__label">{t.service}</p>
-            <div className="lp-phone__chips">
-              {t.services.map((item, index) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  className={`lp-chip${service === index ? ' is-on' : ''}`}
-                  onClick={() => setService(index)}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </div>
-
-            <p className="lp-phone__label">{t.day}</p>
-            <div className="lp-phone__days">
-              {days.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`lp-day${day === item.key ? ' is-on' : ''}`}
-                  onClick={() => setDay(item.key)}
-                >
-                  <span>{item.name}</span>
-                  <strong>{item.day}</strong>
-                </button>
-              ))}
-            </div>
-
-            <p className="lp-phone__label">{t.time}</p>
-            <div className="lp-phone__times">
-              {DEMO_TIMES.map((value) => {
-                const busy = DEMO_BUSY.includes(value);
-
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`lp-time${busy ? ' is-busy' : ''}${time === value ? ' is-on' : ''}`}
-                    onClick={() => pickTime(value)}
-                    aria-disabled={busy}
-                  >
-                    {value}
-                  </button>
-                );
-              })}
-            </div>
-
-            <p className="lp-phone__hint" role="status">
-              {busyTime ? t.busy(busyTime) : ''}
-            </p>
-
-            <button type="button" className="lp-phone__cta" onClick={confirm}>
-              {t.cta}
+          <div className="lp-vctrl">
+            <button
+              type="button"
+              className="lp-vbtn"
+              onClick={togglePlay}
+              aria-label={playing ? t.pause : t.play}
+              title={playing ? t.pause : t.play}
+            >
+              <Icon name={playing ? 'pause' : 'play'} size={18} />
             </button>
-          </>
+            <button
+              type="button"
+              className="lp-vbtn"
+              onClick={toggleSound}
+              aria-pressed={!muted}
+              aria-label={muted ? t.soundOn : t.soundOff}
+              title={muted ? t.soundOn : t.soundOff}
+            >
+              <Icon name={muted ? 'mute' : 'volume'} size={18} />
+            </button>
+          </div>
         )}
       </div>
     </div>
   );
 }
 
-function HeroVisual() {
-  const text = useText();
-  const t = text.demo;
-  const days = useDemoDays(text.meta.locale, t.today);
-  const [booked, setBooked] = useState(null);
+function formatClock(seconds) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+// "Nasıl çalışır?": kullanım videosu. Kendiliğinden oynamaz; video dosyası ancak
+// oynat düğmesine (ya da bir bölüme) basılınca yüklenir. Bölüm listesi ve altyazı.
+function UsageVideo() {
+  const t = useText().usageVideo;
+  const videoRef = useRef(null);
+  const pendingSeek = useRef(0);
+  const [started, setStarted] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [subtitles, setSubtitles] = useState(true);
+
+  // Kaynak ilk kez eklenince yükle, istenen saniyeye git ve oynat
+  useEffect(() => {
+    if (!started) return;
+    const video = videoRef.current;
+
+    function go() {
+      if (pendingSeek.current) video.currentTime = pendingSeek.current;
+      video.play().catch(() => {});
+    }
+
+    video.addEventListener('loadedmetadata', go, { once: true });
+    video.load();
+    return () => video.removeEventListener('loadedmetadata', go);
+  }, [started]);
+
+  // Altyazıyı aç/kapat; oynatıcının kendi altyazı düğmesiyle de eşit kalsın
+  useEffect(() => {
+    if (!started) return undefined;
+    const tracks = videoRef.current.textTracks;
+
+    function apply() {
+      for (const track of tracks) track.mode = subtitles ? 'showing' : 'hidden';
+    }
+
+    function sync() {
+      const track = tracks[0];
+      if (track) setSubtitles(track.mode === 'showing');
+    }
+
+    apply();
+    tracks.addEventListener('addtrack', apply);
+    tracks.addEventListener('change', sync);
+    return () => {
+      tracks.removeEventListener('addtrack', apply);
+      tracks.removeEventListener('change', sync);
+    };
+  }, [started, subtitles]);
+
+  function playFrom(seconds) {
+    const video = videoRef.current;
+
+    if (!started) {
+      pendingSeek.current = seconds;
+      setStarted(true);
+      return;
+    }
+
+    video.currentTime = seconds;
+    video.play().catch(() => {});
+  }
+
+  function onTimeUpdate(event) {
+    const now = event.currentTarget.currentTime + 0.2;
+    let index = 0;
+    USAGE_CHAPTER_STARTS.forEach((start, i) => {
+      if (start <= now) index = i;
+    });
+    setActive(index);
+  }
 
   return (
-    <div className="lp-hero__visual">
-      <div className="lp-hero__stage">
-        <PhoneDemo onBooked={setBooked} />
+    <div className="lp-tour__grid">
+      <div className="lp-tour__player">
+        <div className="lp-vframe lp-vframe--flat">
+          <video
+            ref={videoRef}
+            className="lp-vframe__video"
+            poster={USAGE_VIDEO.poster}
+            preload="none"
+            playsInline
+            controls={started}
+            aria-label={t.label}
+            onTimeUpdate={onTimeUpdate}
+          >
+            {started && <source src={USAGE_VIDEO.src} type="video/mp4" />}
+            {started && (
+              <track
+                kind="subtitles"
+                src={USAGE_VIDEO.subtitles}
+                srcLang="tr"
+                label={t.subtitleLabel}
+                default
+              />
+            )}
+          </video>
 
-        <div className="lp-float lp-float--top" aria-live="polite">
-          <span className="lp-float__icon">
-            <Icon name="calendar" />
-          </span>
-          <div>
-            <strong>{t.addedTitle}</strong>
-            <span>
-              {booked
-                ? t.addedLine(t.services[booked.service].name, days[booked.day].name, booked.time)
-                : t.addedDefault}
-            </span>
-          </div>
-        </div>
+          <LanguageTag text={t.languageTag} note={t.languageNote} />
 
-        <div className="lp-float lp-float--bottom">
-          <span className="lp-float__icon lp-float__icon--sun">
-            <Icon name="bell" />
-          </span>
-          <div>
-            <strong>{t.remindersTitle}</strong>
-            <span>{t.remindersText}</span>
-          </div>
+          {!started && (
+            <button type="button" className="lp-tour__start" onClick={() => playFrom(0)}>
+              <span className="lp-tour__play" aria-hidden="true">
+                <Icon name="play" size={34} />
+              </span>
+              <span className="lp-sr">{t.play}</span>
+              <span className="lp-tour__duration" aria-hidden="true">
+                {t.duration}
+              </span>
+            </button>
+          )}
         </div>
+      </div>
+
+      <div className="lp-tour__side">
+        <div className="lp-tour__side-head">
+          <h3>{t.chaptersTitle}</h3>
+          <button
+            type="button"
+            className={`lp-cc${subtitles ? ' is-on' : ''}`}
+            aria-pressed={subtitles}
+            onClick={() => setSubtitles((value) => !value)}
+          >
+            <Icon name="captions" size={18} />
+            {t.subtitles}: {subtitles ? t.subtitlesOn : t.subtitlesOff}
+          </button>
+        </div>
+        <p className="lp-tour__hint">{t.chaptersHint}</p>
+
+        <ol className="lp-chapters">
+          {t.chapters.map((title, index) => (
+            <li key={title}>
+              <button
+                type="button"
+                className={`lp-chapter${active === index ? ' is-on' : ''}`}
+                aria-current={active === index ? 'true' : undefined}
+                onClick={() => playFrom(USAGE_CHAPTER_STARTS[index])}
+              >
+                <span className="lp-chapter__time">{formatClock(USAGE_CHAPTER_STARTS[index])}</span>
+                <span className="lp-chapter__title">{title}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
       </div>
     </div>
   );
@@ -814,27 +927,14 @@ function LandingPage() {
               <h1>{t.hero.title}</h1>
               <p className="lp-lead">{t.hero.lead}</p>
 
-              <ul className="lp-checks">
-                {t.hero.checks.map((item) => (
-                  <li key={item}>
-                    <Icon name="check" size={18} />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-
               <div className="lp-hero__actions">
                 <a href="#basvuru" className="lp-btn lp-btn--primary lp-btn--lg">
                   {t.hero.primary}
                 </a>
-                <a href="#nasil" className="lp-btn lp-btn--ghost lp-btn--lg">
-                  {t.hero.secondary}
-                </a>
               </div>
-              <p className="lp-hero__note">{t.hero.note}</p>
             </div>
 
-            <HeroVisual />
+            <HeroVideo />
           </section>
 
           {/* SEKTÖRLER */}
@@ -911,8 +1011,17 @@ function LandingPage() {
             <FeatureTabs />
           </section>
 
-          {/* NASIL ÇALIŞIR */}
-          <section id="nasil" className="lp-section lp-how">
+          {/* NASIL ÇALIŞIR: kullanım videosu */}
+          <section id="nasil-calisir" className="lp-section lp-tour">
+            <div className="lp-section__head">
+              <h2>{t.usageVideo.title}</h2>
+              <p>{t.usageVideo.lead}</p>
+            </div>
+            <UsageVideo />
+          </section>
+
+          {/* BAŞLANGIÇ ADIMLARI */}
+          <section id="baslangic" className="lp-section lp-how">
             <div className="lp-section__head">
               <h2>{t.how.title}</h2>
             </div>
