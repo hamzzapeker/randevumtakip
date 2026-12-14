@@ -3,6 +3,7 @@ import API_BASE_URL from './api.js';
 import BRAND from './brand.js';
 import { LANGUAGES, useLanguage, useTheme } from './landing/preferences.js';
 import { USAGE_CHAPTER_STARTS } from './landing/videoChapters.js';
+import { LANDING_ONLY } from './landing/mode.js';
 import './LandingPage.css';
 
 // Tanıtım sitesi (ana sayfa "/").
@@ -283,6 +284,48 @@ function ApplicationForm() {
         {sending ? t.sending : t.submit}
       </button>
     </form>
+  );
+}
+
+// "+905398842502" → "+90 539 884 25 02" (Türkiye cep numarası değilse olduğu gibi)
+function formatPhone(phone) {
+  const digits = phone.replace(/\D/g, '');
+  const match = digits.match(/^90(\d{3})(\d{3})(\d{2})(\d{2})$/);
+  return match ? `+90 ${match[1]} ${match[2]} ${match[3]} ${match[4]}` : phone;
+}
+
+// "Sadece tanıtım" derlemesinde başvuru formunun yerine: WhatsApp ve telefon.
+// Numaralar ortam değişkenlerinden gelir (brand.js).
+function ContactBox() {
+  const t = useText().contactBox;
+  const whatsapp = BRAND.whatsapp.replace(/\D/g, '');
+
+  return (
+    <div className="lp-form lp-contactbox">
+      <h3>{t.title}</h3>
+      <p>{t.text}</p>
+
+      <div className="lp-contactbox__actions">
+        {BRAND.whatsapp && (
+          <a
+            className="lp-btn lp-btn--lg lp-btn--block lp-contactbox__wa"
+            href={`https://wa.me/${whatsapp}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="chat" />
+            {t.whatsapp}
+          </a>
+        )}
+        {BRAND.phone && (
+          <a className="lp-btn lp-btn--lg lp-btn--block lp-btn--ghost" href={`tel:${BRAND.phone}`}>
+            <Icon name="phone" />
+            {t.call}
+            <span className="lp-contactbox__number">{formatPhone(BRAND.phone)}</span>
+          </a>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -866,9 +909,11 @@ function Header({ language, onLanguage, theme, onToggleTheme }) {
             <LanguageSwitch language={language} onChange={onLanguage} />
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           </div>
-          <a href="/admin" className="lp-btn lp-btn--ghost lp-btn--sm lp-hide-md">
-            {t.panel}
-          </a>
+          {!LANDING_ONLY && (
+            <a href="/admin" className="lp-btn lp-btn--ghost lp-btn--sm lp-hide-md">
+              {t.panel}
+            </a>
+          )}
           <a href="#basvuru" className="lp-btn lp-btn--dark lp-btn--sm">
             {t.apply}
           </a>
@@ -895,7 +940,7 @@ function Header({ language, onLanguage, theme, onToggleTheme }) {
               {item.label}
             </a>
           ))}
-          <a href="/admin">{t.panel}</a>
+          {!LANDING_ONLY && <a href="/admin">{t.panel}</a>}
         </nav>
       )}
     </header>
@@ -1079,8 +1124,9 @@ function LandingPage() {
               ))}
             </div>
 
-            {/* Dil değişince form sıfırlanır; yarım kalan hata mesajı eski dilde kalmasın */}
-            <ApplicationForm key={language} />
+            {/* Dil değişince form sıfırlanır; yarım kalan hata mesajı eski dilde kalmasın.
+                "Sadece tanıtım" derlemesinde backend olmadığı için form yerine iletişim kutusu. */}
+            {LANDING_ONLY ? <ContactBox /> : <ApplicationForm key={language} />}
           </section>
         </main>
 
@@ -1105,9 +1151,11 @@ function LandingPage() {
                 <li>
                   <a href="#basvuru">{t.footer.apply}</a>
                 </li>
-                <li>
-                  <a href="/admin">{t.footer.panel}</a>
-                </li>
+                {!LANDING_ONLY && (
+                  <li>
+                    <a href="/admin">{t.footer.panel}</a>
+                  </li>
+                )}
               </ul>
             </div>
 

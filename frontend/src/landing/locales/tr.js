@@ -373,6 +373,40 @@ const tr = {
     forWhom: 'Kimler için',
     rights: 'Tüm hakları saklıdır.',
   },
+
+  // "Sadece tanıtım" derlemesi (backend yok, form yok): formdan söz eden metinlerin yerine.
+  // Bölüm bölüm yukarıdaki metinlerle birleştirilir (src/landing/preferences.js).
+  landingOnly: {
+    header: { apply: 'Bize ulaş' },
+    hero: { primary: 'Bize ulaş' },
+    how: {
+      steps: [
+        { title: 'Bize yaz ya da ara', text: 'WhatsApp’tan yaz ya da bizi ara; sistemi sana canlı olarak gösterelim.' },
+        { title: 'Birlikte kuralım', text: 'Hizmet listeni, sürelerini, çalışanlarını ve saatlerini beraber girelim.' },
+        { title: 'Adresini paylaş', text: 'Bağlantını müşterilerine gönder; ilk online randevun aynı gün gelebilir.' },
+      ],
+    },
+    faq: {
+      lead: 'Cevabını bulamadığın bir şey olursa WhatsApp’tan yaz ya da bizi ara.',
+      answers: {
+        2: 'Fiyat çalışan sayına ve ihtiyacına göre değişiyor. WhatsApp’tan yaz ya da bizi ara; sana uygun teklifi söyleyelim.',
+      },
+    },
+    apply: {
+      title: 'WhatsApp’tan yaz ya da bizi ara',
+      paragraphs: [
+        'Fiyat; çalışan sayına ve ihtiyacına göre değişir. Bize yaz ya da ara, sorularını yanıtlayıp sana uygun teklifi söyleyelim.',
+        'Anlaşırsak hizmetlerini, çalışanlarını ve çalışma saatlerini birlikte girer, randevu sayfanı aynı gün açarız.',
+      ],
+    },
+    contactBox: {
+      title: 'Bize ulaş',
+      text: 'Sistemi telefonda ya da görüntülü olarak canlı gösterelim.',
+      whatsapp: 'WhatsApp’tan yaz',
+      call: 'Bizi ara',
+    },
+    footer: { apply: 'İletişim' },
+  },
 };
 
 export default tr;

@@ -1,12 +1,33 @@
 import { useEffect, useState } from 'react';
 import tr from './locales/tr.js';
 import en from './locales/en.js';
+import { LANDING_ONLY } from './mode.js';
 
 // Tanıtım sitesinin dil ve tema tercihi.
 // Tercih tarayıcıda (localStorage) hatırlanır. Gizli pencerede ya da
 // depolama kapalıysa sessizce varsayılana döner.
 
-export const LANGUAGES = { tr, en };
+// "Sadece tanıtım" derlemesinde formdan söz eden metinler, her dil dosyasındaki
+// landingOnly bölümüyle değiştirilir (bölüm bölüm birleştirilir).
+// faq.answers: { sıra: 'yeni cevap' } yalnızca o soruların cevabını değiştirir.
+function withLandingTexts(texts) {
+  if (!LANDING_ONLY || !texts.landingOnly) return texts;
+
+  const merged = { ...texts };
+  for (const [section, override] of Object.entries(texts.landingOnly)) {
+    merged[section] = { ...texts[section], ...override };
+  }
+
+  const answers = texts.landingOnly.faq?.answers;
+  if (answers) {
+    merged.faq.items = texts.faq.items.map((item, index) =>
+      answers[index] ? { ...item, a: answers[index] } : item);
+  }
+
+  return merged;
+}
+
+export const LANGUAGES = { tr: withLandingTexts(tr), en: withLandingTexts(en) };
 export const DEFAULT_LANGUAGE = 'tr';
 export const THEMES = ['light', 'dark'];
 export const DEFAULT_THEME = 'light';

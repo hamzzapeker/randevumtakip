@@ -375,6 +375,40 @@ const en = {
     forWhom: 'Who it’s for',
     rights: 'All rights reserved.',
   },
+
+  // "Landing only" build (no backend, no form): replaces the texts that mention the form.
+  // Merged section by section with the texts above (src/landing/preferences.js).
+  landingOnly: {
+    header: { apply: 'Contact us' },
+    hero: { primary: 'Contact us' },
+    how: {
+      steps: [
+        { title: 'Message or call us', text: 'Send us a WhatsApp message or give us a call, and we’ll show you the system live.' },
+        { title: 'Set it up together', text: 'We’ll add your services, durations, team and opening hours with you.' },
+        { title: 'Share your link', text: 'Send your link to your clients. Your first online booking could come in the same day.' },
+      ],
+    },
+    faq: {
+      lead: 'Can’t find your answer? Message us on WhatsApp or give us a call.',
+      answers: {
+        2: 'Pricing depends on the size of your team and what you need. Message us on WhatsApp or give us a call, and we’ll give you a quote.',
+      },
+    },
+    apply: {
+      title: 'Message us on WhatsApp or give us a call',
+      paragraphs: [
+        'Pricing depends on the size of your team and what you need. Get in touch and we’ll answer your questions and give you a quote.',
+        'If it’s a fit, we’ll add your services, team and opening hours together and get your booking page live the same day.',
+      ],
+    },
+    contactBox: {
+      title: 'Get in touch',
+      text: 'We’ll show you the system live, over the phone or on a video call.',
+      whatsapp: 'Message us on WhatsApp',
+      call: 'Call us',
+    },
+    footer: { apply: 'Contact' },
+  },
 };
 
 export default en;
