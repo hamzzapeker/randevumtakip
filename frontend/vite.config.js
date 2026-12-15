@@ -16,18 +16,17 @@ function landingEntry() {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
-  if (mode !== 'landing') {
-    return { plugins: [react()] }
+export default defineConfig(({ command, mode }) => {
+  // İletişim numaraları ortam değişkenlerinden gelir (src/brand.js); derlemede boşsa uyar
+  if (command === 'build') {
+    const env = loadEnv(mode, process.cwd())
+    if (!env.VITE_CONTACT_PHONE && !env.VITE_CONTACT_WHATSAPP) {
+      console.warn(
+        '\n[iletişim] VITE_CONTACT_PHONE ve VITE_CONTACT_WHATSAPP boş: WhatsApp / "Bizi ara" düğmeleri görünmeyecek.' +
+          '\n           frontend/.env.local (sadece tanıtım için .env.landing.local) dosyasını doldur.\n',
+      )
+    }
   }
 
-  const env = loadEnv(mode, process.cwd())
-  if (!env.VITE_CONTACT_PHONE && !env.VITE_CONTACT_WHATSAPP) {
-    console.warn(
-      '\n[landing] VITE_CONTACT_PHONE ve VITE_CONTACT_WHATSAPP boş: iletişim düğmeleri görünmeyecek.' +
-        '\n          frontend/.env.landing.local dosyasını doldur (örnek: .env.landing.local.example).\n',
-    )
-  }
-
-  return { plugins: [react(), landingEntry()] }
+  return { plugins: mode === 'landing' ? [react(), landingEntry()] : [react()] }
 })

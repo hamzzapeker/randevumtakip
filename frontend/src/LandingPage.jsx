@@ -287,7 +287,7 @@ function ApplicationForm() {
   );
 }
 
-// "+905398842502" → "+90 539 884 25 02" (Türkiye cep numarası değilse olduğu gibi)
+// "+905551234567" → "+90 555 123 45 67" (Türkiye cep numarası değilse olduğu gibi)
 function formatPhone(phone) {
   const digits = phone.replace(/\D/g, '');
   const match = digits.match(/^90(\d{3})(\d{3})(\d{2})(\d{2})$/);
